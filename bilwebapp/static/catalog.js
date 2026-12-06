@@ -3,8 +3,8 @@ const results = document.querySelector("#catalog-results");
 const searchError = document.querySelector("#search-error");
 let pendingSearch;
 
-function enablePhotoFallbacks() {
-  for (const image of results.querySelectorAll(".car-photo img")) {
+function enablePhotoFallbacks(scope) {
+  for (const image of scope.querySelectorAll(".car-photo img")) {
     const showFallback = () => {
       image.hidden = true;
       image.nextElementSibling.hidden = false;
@@ -35,7 +35,7 @@ async function updateResults() {
     const page = new DOMParser().parseFromString(await response.text(), "text/html");
     if (!search.signal.aborted) {
       results.replaceChildren(...page.querySelector("#catalog-results").childNodes);
-      enablePhotoFallbacks();
+      enablePhotoFallbacks(results);
     }
   } catch {
     if (!search.signal.aborted) {
@@ -44,9 +44,11 @@ async function updateResults() {
   }
 }
 
-enablePhotoFallbacks();
-searchForm.addEventListener("input", updateResults);
-searchForm.addEventListener("submit", (event) => {
-  event.preventDefault();
-  updateResults();
-});
+enablePhotoFallbacks(document);
+if (searchForm) {
+  searchForm.addEventListener("input", updateResults);
+  searchForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    updateResults();
+  });
+}

@@ -1,0 +1,5 @@
+<figure class="car-photo">
+  <img src="{{ url_for('static', filename='images/' ~ car.image) }}"
+       alt="{{ car.make }} {{ car.model }}">
+  <figcaption class="photo-fallback" hidden>Billede ikke tilgængeligt</figcaption>
+</figure>

@@ -9,20 +9,22 @@ CREATE TABLE IF NOT EXISTS cars (
     source_url TEXT NOT NULL,
     license_name TEXT NOT NULL,
     license_url TEXT NOT NULL,
+    year INTEGER,
     UNIQUE (make, model)
 );
 
-INSERT INTO cars (make, model, image, image_author, source_url, license_name, license_url)
+INSERT INTO cars (make, model, image, image_author, source_url, license_name, license_url, year)
 VALUES
     ('Ford', 'Mustang Mach-E', 'ford-mustang-mach-e.jpg', 'Vauxford',
      'https://commons.wikimedia.org/wiki/File:2021_Ford_Mustang_Mach-E_Standard_Range_Front.jpg',
-     'CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/'),
+     'CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/', 2021),
     ('Hyundai', 'IONIQ 5', 'hyundai-ioniq-5.jpg', 'crash71100',
      'https://commons.wikimedia.org/wiki/File:Hyundai_Ioniq_5_(front).jpg',
-     'CC0 1.0', 'https://creativecommons.org/publicdomain/zero/1.0/'),
+     'CC0 1.0', 'https://creativecommons.org/publicdomain/zero/1.0/', 2021),
     ('Toyota', 'Yaris TS', 'toyota-yaris-ts.jpg', 'crash71100',
      'https://commons.wikimedia.org/wiki/File:Toyota_Yaris_TS_2021.jpg',
-     'CC0 1.0', 'https://creativecommons.org/publicdomain/zero/1.0/')
-ON CONFLICT (make, model) DO NOTHING;
+     'CC0 1.0', 'https://creativecommons.org/publicdomain/zero/1.0/', 2021)
+ON CONFLICT (make, model) DO UPDATE SET year = excluded.year
+WHERE cars.year IS NULL;
 
 COMMIT;
