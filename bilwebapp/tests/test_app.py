@@ -91,7 +91,62 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(page.count('class="car-card"'), 1)
         self.assertIn('alt="Ford Ændret model"', page)
 
-    def test_later_issue_routes_are_absent(self):
-        for path in ("/search", "/cars/1"):
+    def test_search_uses_the_homepage_route(self):
+        self.assertEqual(self.client.get("/search").status_code, 404)
+
+    def test_catalog_links_to_each_cars_details_and_back(self):
+        overview = self.client.get("/").text
+        with closing(sqlite3.connect(self.database)) as connection:
+            cars = connection.execute("SELECT id, make, model, image FROM cars").fetchall()
+
+        for car_id, make, model, image in cars:
+            with self.subTest(car_id=car_id):
+                path = f"/cars/{car_id}"
+                self.assertIn(f'href="{path}"', overview)
+                response = self.client.get(path)
+                self.assertEqual(response.status_code, 200)
+                self.assertIn(f"<h1>{make} {model}</h1>", response.text)
+                self.assertIn("Årgang: 2021", response.text)
+                self.assertIn(f'src="/static/images/{image}"', response.text)
+                self.assertIn('href="/static/style.css"', response.text)
+                self.assertIn(
+                    '<a class="back-link" href="/">Tilbage til biloversigten</a>', response.text
+                )
+
+    def test_unknown_car_returns_404(self):
+        for path in ("/cars/999", "/cars/invalid", "/cars/9223372036854775808"):
             with self.subTest(path=path):
                 self.assertEqual(self.client.get(path).status_code, 404)
+
+    def test_startup_adds_year_to_legacy_catalog_and_preserves_existing_values(self):
+        legacy_database = self.database.with_name("legacy.sqlite3")
+        with closing(sqlite3.connect(legacy_database)) as connection:
+            connection.executescript(
+                """
+                CREATE TABLE cars (
+                    id INTEGER PRIMARY KEY,
+                    make TEXT NOT NULL,
+                    model TEXT NOT NULL,
+                    image TEXT NOT NULL,
+                    image_author TEXT NOT NULL,
+                    source_url TEXT NOT NULL,
+                    license_name TEXT NOT NULL,
+                    license_url TEXT NOT NULL,
+                    UNIQUE (make, model)
+                );
+                INSERT INTO cars VALUES
+                    (42, 'Ford', 'Mustang Mach-E', 'ford-mustang-mach-e.jpg',
+                     'Eksisterende fotograf', 'https://example.com/photo', 'CC BY-SA 4.0',
+                     'https://creativecommons.org/licenses/by-sa/4.0/');
+                """
+            )
+        config = {**self.config, "DATABASE": legacy_database}
+        legacy_client = create_app(config).test_client()
+        page = legacy_client.get("/cars/42").text
+        self.assertIn("Årgang: 2021", page)
+        self.assertIn("Eksisterende fotograf", page)
+
+        with closing(sqlite3.connect(legacy_database)) as connection, connection:
+            connection.execute("UPDATE cars SET year = 2022 WHERE id = 42")
+        restarted = create_app(config).test_client()
+        self.assertIn("Årgang: 2022", restarted.get("/cars/42").text)
