@@ -1,0 +1,236 @@
+{
+  "name": "02 - Start Task",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        64,
+        48
+      ],
+      "id": "408f5420-4f57-4884-8996-7fd7aa267e96",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "resource": "repository",
+        "owner": {
+          "__rl": true,
+          "value": "Jihadassi",
+          "mode": "list",
+          "cachedResultName": "Jihadassi",
+          "cachedResultUrl": "https://github.com/Jihadassi"
+        },
+        "repository": {
+          "__rl": true,
+          "value": "AI-Software-Factory",
+          "mode": "list",
+          "cachedResultName": "AI-Software-Factory",
+          "cachedResultUrl": "https://github.com/Jihadassi/AI-Software-Factory"
+        },
+        "limit": 1,
+        "getRepositoryIssuesFilters": {
+          "labels": "Approved"
+        }
+      },
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1.1,
+      "position": [
+        240,
+        48
+      ],
+      "id": "a3982347-444a-4098-9e72-5a7e1e47d3b3",
+      "name": "Get Approved Issues",
+      "webhookId": "9434c287-c290-4071-a170-2e08fe1dae41",
+      "credentials": {
+        "githubApi": {
+          "id": "G9F4RPJAFFQUi70B",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "repository",
+        "owner": {
+          "__rl": true,
+          "value": "Jihadassi",
+          "mode": "list",
+          "cachedResultName": "Jihadassi",
+          "cachedResultUrl": "https://github.com/Jihadassi"
+        },
+        "repository": {
+          "__rl": true,
+          "value": "AI-Software-Factory",
+          "mode": "list",
+          "cachedResultName": "AI-Software-Factory",
+          "cachedResultUrl": "https://github.com/Jihadassi/AI-Software-Factory"
+        },
+        "getRepositoryIssuesFilters": {
+          "labels": "Building"
+        }
+      },
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1.1,
+      "position": [
+        416,
+        48
+      ],
+      "id": "006833ec-edd7-4ec6-9491-83a6c9a09c43",
+      "name": "Get Building Issues",
+      "webhookId": "9434c287-c290-4071-a170-2e08fe1dae41",
+      "alwaysOutputData": true,
+      "credentials": {
+        "githubApi": {
+          "id": "G9F4RPJAFFQUi70B",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "8382a3c4-67c6-45df-8f6e-564b017b42cc",
+              "leftValue": "={{ !$json.number }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        592,
+        48
+      ],
+      "id": "d349a853-2885-48c2-ad8f-ce879d7e447c",
+      "name": "Is Building Empty"
+    },
+    {
+      "parameters": {
+        "operation": "edit",
+        "owner": {
+          "__rl": true,
+          "value": "Jihadassi",
+          "mode": "list",
+          "cachedResultName": "Jihadassi",
+          "cachedResultUrl": "https://github.com/Jihadassi"
+        },
+        "repository": {
+          "__rl": true,
+          "value": "AI-Software-Factory",
+          "mode": "list",
+          "cachedResultName": "AI-Software-Factory",
+          "cachedResultUrl": "https://github.com/Jihadassi/AI-Software-Factory"
+        },
+        "issueNumber": "={{ $('Get Approved Issues').first().json.number }}",
+        "editFields": {
+          "labels": [
+            {
+              "label": "Building"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1.1,
+      "position": [
+        800,
+        32
+      ],
+      "id": "e979e417-3244-4603-8413-b5a13d19a7a8",
+      "name": "Set Building",
+      "webhookId": "2edaa7b3-0ea9-4f77-9ec0-3b825e62e3ef",
+      "credentials": {
+        "githubApi": {
+          "id": "G9F4RPJAFFQUi70B",
+          "name": "GitHub account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get Approved Issues",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Approved Issues": {
+      "main": [
+        [
+          {
+            "node": "Get Building Issues",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Building Issues": {
+      "main": [
+        [
+          {
+            "node": "Is Building Empty",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Building Empty": {
+      "main": [
+        [
+          {
+            "node": "Set Building",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "1f1ecce3-3683-4d7f-a184-0464f5c43d01",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "f9eee61085d2e29fcdbcc5c7bdb1624dc1630052a23df8e922f9bdcb4aeeaeab"
+  },
+  "nodeGroups": [],
+  "id": "7zmykVL1wjynem0D",
+  "tags": []
+}
