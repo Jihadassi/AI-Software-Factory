@@ -14,34 +14,48 @@
     </div>
   </header>
   <main class="container">
-    <div class="section-heading">
-      <h2>Biler i kataloget</h2>
-      <p>{{ cars|length }} {{ 'bil' if cars|length == 1 else 'biler' }}</p>
+    <form class="catalog-search" role="search" action="{{ url_for('index') }}" method="get">
+      <label for="make">Bilmærke
+        <input id="make" name="make" type="search" value="{{ make }}">
+      </label>
+      <label for="model">Model
+        <input id="model" name="model" type="search" value="{{ model }}">
+      </label>
+      <noscript><button type="submit">Søg</button></noscript>
+    </form>
+    <p id="search-error" role="status"></p>
+    <div id="catalog-results" aria-live="polite">
+      <div class="section-heading">
+        <h2>Biler i kataloget</h2>
+        <p>{{ cars|length }} {{ 'bil' if cars|length == 1 else 'biler' }}</p>
+      </div>
+      {% if cars %}
+        <ul class="car-grid">
+          {% for car in cars %}
+            <li class="car-card">
+              <figure class="car-photo">
+                <img src="{{ url_for('static', filename='images/' ~ car.image) }}"
+                     alt="{{ car.make }} {{ car.model }}">
+                <figcaption class="photo-fallback" hidden>Billede ikke tilgængeligt</figcaption>
+              </figure>
+              <div class="car-info">
+                <p class="make">{{ car.make }}</p>
+                <h3>{{ car.model }}</h3>
+                <p class="credit">
+                  Foto af <a href="{{ car.source_url }}">{{ car.image_author }}</a>
+                  · <a href="{{ car.license_url }}">{{ car.license_name }}</a>
+                  · Skaleret og beskåret i visningen
+                </p>
+              </div>
+            </li>
+          {% endfor %}
+        </ul>
+      {% elif make or model %}
+        <p class="empty-message">Ingen biler matcher din søgning.</p>
+      {% else %}
+        <p class="empty-message">Der er endnu ingen biler i kataloget.</p>
+      {% endif %}
     </div>
-    {% if cars %}
-      <ul class="car-grid">
-        {% for car in cars %}
-          <li class="car-card">
-            <figure class="car-photo">
-              <img src="{{ url_for('static', filename='images/' ~ car.image) }}"
-                   alt="{{ car.make }} {{ car.model }}">
-              <figcaption class="photo-fallback" hidden>Billede ikke tilgængeligt</figcaption>
-            </figure>
-            <div class="car-info">
-              <p class="make">{{ car.make }}</p>
-              <h3>{{ car.model }}</h3>
-              <p class="credit">
-                Foto af <a href="{{ car.source_url }}">{{ car.image_author }}</a>
-                · <a href="{{ car.license_url }}">{{ car.license_name }}</a>
-                · Skaleret og beskåret i visningen
-              </p>
-            </div>
-          </li>
-        {% endfor %}
-      </ul>
-    {% else %}
-      <p class="empty-message">Der er endnu ingen biler i kataloget.</p>
-    {% endif %}
   </main>
 </body>
 </html>

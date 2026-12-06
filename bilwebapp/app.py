@@ -2,7 +2,7 @@ import sqlite3
 from contextlib import closing
 from pathlib import Path
 
-from flask import Flask, render_template
+from flask import Flask, render_template, request
 
 PROJECT_DIR = Path(__file__).resolve().parent
 
@@ -20,11 +20,20 @@ def create_app(test_config=None):
 
     @app.get("/")
     def index():
+        make = request.args.get("make", "").strip()
+        model = request.args.get("model", "").strip()
         with closing(sqlite3.connect(database)) as connection:
             connection.row_factory = sqlite3.Row
+            connection.create_function("casefold", 1, str.casefold)
             cars = connection.execute(
-                "SELECT * FROM cars ORDER BY make, model"
+                """
+                SELECT * FROM cars
+                WHERE instr(casefold(make), ?) > 0
+                  AND instr(casefold(model), ?) > 0
+                ORDER BY make, model
+                """,
+                (make.casefold(), model.casefold()),
             ).fetchall()
-        return render_template("index.html", cars=cars)
+        return render_template("index.html", cars=cars, make=make, model=model)
 
     return app
