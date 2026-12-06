@@ -1,0 +1,100 @@
+:root {
+  color-scheme: light;
+  font-family: system-ui, sans-serif;
+  color: #10233b;
+  background: #edf1f5;
+  line-height: 1.5;
+}
+
+body { margin: 0; }
+
+.container {
+  width: min(72rem, calc(100% - 2rem));
+  margin-inline: auto;
+}
+
+.masthead {
+  background: #0c1b31;
+  color: #fff;
+  padding-block: clamp(2.5rem, 8vw, 6rem);
+  border-bottom: 4px solid #5078a5;
+}
+
+h1, h2, h3, p, figure { margin: 0; }
+
+h1 {
+  font-size: clamp(2.5rem, 7vw, 5rem);
+  letter-spacing: -.045em;
+  line-height: 1.05;
+}
+
+main { padding-block: clamp(1.75rem, 5vw, 3.5rem); }
+
+.section-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: .5rem 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.section-heading p, .credit { color: #43556b; }
+
+.car-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: 1.25rem;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.car-card {
+  background: #fff;
+  border: 1px solid #ccd5e0;
+  border-radius: .75rem;
+  overflow: hidden;
+}
+
+.car-photo {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  background: #dce4ec;
+}
+
+.car-photo img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.car-photo img[hidden] { display: none; }
+
+.car-info { padding: 1.25rem; }
+
+.make {
+  font-weight: 650;
+  color: #405d7e;
+}
+
+h3 { font-size: 1.5rem; }
+
+.credit {
+  margin-top: .75rem;
+  font-size: .875rem;
+}
+
+.credit a { color: #28496d; }
+
+a:focus-visible {
+  outline: 2px solid #28496d;
+  outline-offset: 3px;
+}
+
+.photo-fallback { padding: 1rem; }
