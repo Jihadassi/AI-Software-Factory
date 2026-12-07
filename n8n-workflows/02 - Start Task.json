@@ -6,7 +6,8 @@
         "rule": {
           "interval": [
             {
-              "field": "minutes"
+              "field": "minutes",
+              "minutesInterval": 1
             }
           ]
         }
@@ -82,7 +83,7 @@
       "type": "n8n-nodes-base.github",
       "typeVersion": 1.1,
       "position": [
-        416,
+        640,
         48
       ],
       "id": "006833ec-edd7-4ec6-9491-83a6c9a09c43",
@@ -124,8 +125,8 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
       "position": [
-        592,
-        48
+        240,
+        256
       ],
       "id": "d349a853-2885-48c2-ad8f-ce879d7e447c",
       "name": "Is Building Empty"
@@ -159,11 +160,153 @@
       "type": "n8n-nodes-base.github",
       "typeVersion": 1.1,
       "position": [
-        800,
-        32
+        448,
+        256
       ],
       "id": "e979e417-3244-4603-8413-b5a13d19a7a8",
       "name": "Set Building",
+      "webhookId": "2edaa7b3-0ea9-4f77-9ec0-3b825e62e3ef",
+      "credentials": {
+        "githubApi": {
+          "id": "G9F4RPJAFFQUi70B",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "={{ 'https://api.github.com/repos/Jihadassi/AI-Software-Factory/issues/' + $('Set Building').item.json.number + '/comments?per_page=100' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        624,
+        256
+      ],
+      "id": "f68d1dac-35b2-4f1c-9adb-3a5ef18bcf47",
+      "name": "Get Task Comments",
+      "credentials": {
+        "githubApi": {
+          "id": "G9F4RPJAFFQUi70B",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "9394daa6-5211-42bf-906d-7bc8c3712732",
+              "leftValue": "={{ $json.user.login }}",
+              "rightValue": "Jihadassi",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        416,
+        48
+      ],
+      "id": "cfd395f2-5593-4493-b53d-cd9b4d4e9a6a",
+      "name": "Check Task Owner"
+    },
+    {
+      "parameters": {
+        "jsCode": "const issue = $('Check Task Owner').first().json;\n\nconst comments = $input.all().flatMap(item =>\n  Array.isArray(item.json) ? item.json : [item.json]\n);\n\nconst conversation = comments\n  .filter(comment => comment.body)\n  .map(comment =>\n    `${comment.user?.login}: ${comment.body}`\n  )\n  .join('\\n\\n');\n\nreturn [{\n  json: {\n    issue_number: issue.number,\n    author: issue.user.login,\n    specification:\n      `Title: ${issue.title}\\n\\n` +\n      `Description:\\n${issue.body || ''}\\n\\n` +\n      `Conversation:\\n${conversation}`\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        800,
+        256
+      ],
+      "id": "3ad7929e-9999-44f0-bf8e-ae28da14781a",
+      "name": "Prepare Runner Task"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8765/start",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        240,
+        464
+      ],
+      "id": "f5fee227-acc2-47a0-91e3-6ed809556a90",
+      "name": "Start Runner",
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "iXdSKqqmpkVmUdxa",
+          "name": "Unnamed credential"
+        },
+        "httpHeaderAuth": {
+          "id": "36pCNUx08pRbCYFt",
+          "name": "Header Auth account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "edit",
+        "owner": {
+          "__rl": true,
+          "value": "Jihadassi",
+          "mode": "list",
+          "cachedResultName": "Jihadassi",
+          "cachedResultUrl": "https://github.com/Jihadassi"
+        },
+        "repository": {
+          "__rl": true,
+          "value": "AI-Software-Factory",
+          "mode": "list",
+          "cachedResultName": "AI-Software-Factory",
+          "cachedResultUrl": "https://github.com/Jihadassi/AI-Software-Factory"
+        },
+        "issueNumber": "={{ $('Prepare Runner Task').first().json.issue_number }}",
+        "editFields": {
+          "labels": [
+            {
+              "label": "Stuck"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1.1,
+      "position": [
+        448,
+        464
+      ],
+      "id": "e86cd358-c487-41b1-ab08-6cc9265226e9",
+      "name": "Set Stuck",
       "webhookId": "2edaa7b3-0ea9-4f77-9ec0-3b825e62e3ef",
       "credentials": {
         "githubApi": {
@@ -190,7 +333,7 @@
       "main": [
         [
           {
-            "node": "Get Building Issues",
+            "node": "Check Task Owner",
             "type": "main",
             "index": 0
           }
@@ -218,6 +361,62 @@
           }
         ]
       ]
+    },
+    "Set Building": {
+      "main": [
+        [
+          {
+            "node": "Get Task Comments",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Task Owner": {
+      "main": [
+        [
+          {
+            "node": "Get Building Issues",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Task Comments": {
+      "main": [
+        [
+          {
+            "node": "Prepare Runner Task",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Runner Task": {
+      "main": [
+        [
+          {
+            "node": "Start Runner",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start Runner": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Set Stuck",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "active": false,
@@ -225,7 +424,7 @@
     "executionOrder": "v1",
     "binaryMode": "separate"
   },
-  "versionId": "1f1ecce3-3683-4d7f-a184-0464f5c43d01",
+  "versionId": "893e33b0-0220-48d1-b1e9-b4c777709ce9",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "f9eee61085d2e29fcdbcc5c7bdb1624dc1630052a23df8e922f9bdcb4aeeaeab"

@@ -6,7 +6,8 @@
         "rule": {
           "interval": [
             {
-              "field": "minutes"
+              "field": "minutes",
+              "minutesInterval": 1
             }
           ]
         }
@@ -458,7 +459,7 @@
     "executionOrder": "v1",
     "binaryMode": "separate"
   },
-  "versionId": "904fc2e9-25a4-4c08-8d82-c8b803c4a4bb",
+  "versionId": "b04589f8-f344-4df3-9462-9c8c2d075089",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "f9eee61085d2e29fcdbcc5c7bdb1624dc1630052a23df8e922f9bdcb4aeeaeab"
