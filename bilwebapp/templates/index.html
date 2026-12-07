@@ -21,7 +21,14 @@
       <label for="model">Model
         <input id="model" name="model" type="search" value="{{ model }}">
       </label>
-      <noscript><button type="submit">Søg</button></noscript>
+      <label for="sort">Sortér efter
+        <select id="sort" name="sort">
+          {% for value, (label, _) in sort_options.items() %}
+            <option value="{{ value }}"{% if value == sort %} selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <noscript><button type="submit">Vis biler</button></noscript>
     </form>
     <p id="search-error" role="status"></p>
     <div id="catalog-results" aria-live="polite">
