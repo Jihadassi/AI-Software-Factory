@@ -113,6 +113,35 @@ class CatalogTests(unittest.TestCase):
                 self.assertIn(f'<option value="{sort}" selected>', page)
                 self.assertEqual(re.findall(r'href="/cars/(\d+)"', page), expected)
 
+    def test_seeded_demo_prices_are_used_for_sorting(self):
+        with closing(sqlite3.connect(self.database)) as connection:
+            self.assertEqual(
+                connection.execute("SELECT make, model, price FROM cars ORDER BY make").fetchall(),
+                [
+                    ("Ford", "Mustang Mach-E", 349995),
+                    ("Hyundai", "IONIQ 5", 329995),
+                    ("Toyota", "Yaris TS", 79995),
+                ],
+            )
+
+        for sort, expected in (("price-asc", ["3", "2", "1"]), ("price-desc", ["1", "2", "3"])):
+            with self.subTest(sort=sort):
+                page = self.client.get("/", query_string={"sort": sort}).text
+                self.assertEqual(re.findall(r'href="/cars/(\d+)"', page), expected)
+
+    def test_restart_fills_missing_demo_price_and_year_independently(self):
+        with closing(sqlite3.connect(self.database)) as connection, connection:
+            connection.execute("UPDATE cars SET year = 2022, price = NULL WHERE make = 'Ford'")
+            connection.execute("UPDATE cars SET year = NULL, price = 100000 WHERE make = 'Hyundai'")
+
+        create_app(self.config)
+
+        with closing(sqlite3.connect(self.database)) as connection:
+            self.assertEqual(
+                connection.execute("SELECT make, year, price FROM cars ORDER BY make").fetchall(),
+                [("Ford", 2022, 349995), ("Hyundai", 2021, 100000), ("Toyota", 2021, 79995)],
+            )
+
     def test_sort_applies_to_search_matches_and_keeps_unknown_values_last(self):
         with closing(sqlite3.connect(self.database)) as connection, connection:
             connection.executemany(
@@ -200,6 +229,8 @@ class CatalogTests(unittest.TestCase):
         self.assertIn("Eksisterende fotograf", page)
 
         with closing(sqlite3.connect(legacy_database)) as connection, connection:
+            price = connection.execute("SELECT price FROM cars WHERE id = 42").fetchone()
+            self.assertEqual(price, (349995,))
             connection.execute("UPDATE cars SET year = 2022, price = 100000 WHERE id = 42")
         restarted = create_app(config).test_client()
         self.assertIn("Årgang: 2022", restarted.get("/cars/42").text)
