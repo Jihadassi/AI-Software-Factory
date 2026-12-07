@@ -1,0 +1,509 @@
+{
+  "name": "04 - Collect Results",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 1
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "id": "55c83fcd-ed8f-4851-8c74-7dca7f731c33",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "url": "http://host.docker.internal:8765/results",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        192,
+        0
+      ],
+      "id": "ebd7ab93-6058-4337-8c3a-8d391782bf9b",
+      "name": "Get Runner Results",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "36pCNUx08pRbCYFt",
+          "name": "Header Auth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "results",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        368,
+        0
+      ],
+      "id": "0823492a-8264-4813-b1ba-805a11f7f09e",
+      "name": "Split Results"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.status }}",
+                    "rightValue": "DONE",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "5a9b1351-dde9-45f3-ba53-065863f99c8e"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "DONE"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "85a0d95d-7bc2-40cc-9439-3e9236423206",
+                    "leftValue": "={{ $json.status }}",
+                    "rightValue": "QUESTION",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "QUESTION"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "d4fbe2b9-e685-4e3a-a9bd-a0289b76c52a",
+                    "leftValue": "={{ $json.status }}",
+                    "rightValue": "STUCK",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "STUCK"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        544,
+        -16
+      ],
+      "id": "e5b3d36c-22a3-4500-8347-86357dffda92",
+      "name": "Check Result Status"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.github.com/repos/Jihadassi/AI-Software-Factory/pulls",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  title: \"Implement issue #\" + $json.issue_number,\n  head: $json.branch,\n  base: \"main\",\n  body: $json.message + \"\\n\\nCloses #\" + $json.issue_number\n}) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        800,
+        -160
+      ],
+      "id": "454551dd-147f-4ad6-a0c7-f5fdfaba39b2",
+      "name": "Create Pull Request",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "36pCNUx08pRbCYFt",
+          "name": "Header Auth account"
+        },
+        "githubApi": {
+          "id": "G9F4RPJAFFQUi70B",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8765/ack",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  issue_number: $('Split Results').first().json.issue_number\n}) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1008,
+        -160
+      ],
+      "id": "6a3a2d7e-81a4-48e9-991a-1686fedabc67",
+      "name": "Acknowledge DONE",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "36pCNUx08pRbCYFt",
+          "name": "Header Auth account"
+        },
+        "githubApi": {
+          "id": "G9F4RPJAFFQUi70B",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "createComment",
+        "owner": {
+          "__rl": true,
+          "value": "Jihadassi",
+          "mode": "list",
+          "cachedResultName": "Jihadassi",
+          "cachedResultUrl": "https://github.com/Jihadassi"
+        },
+        "repository": {
+          "__rl": true,
+          "value": "AI-Software-Factory",
+          "mode": "list",
+          "cachedResultName": "AI-Software-Factory",
+          "cachedResultUrl": "https://github.com/Jihadassi/AI-Software-Factory"
+        },
+        "issueNumber": "={{ $json.issue_number }}",
+        "body": "={{ $json.message }}"
+      },
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1.1,
+      "position": [
+        800,
+        0
+      ],
+      "id": "2fa4b25d-eb25-4656-8dd2-1fe15448f937",
+      "name": "Post Agent Question",
+      "webhookId": "32b94ffe-130e-4915-9107-935bb55cd5d7",
+      "credentials": {
+        "githubApi": {
+          "id": "G9F4RPJAFFQUi70B",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "edit",
+        "owner": {
+          "__rl": true,
+          "value": "Jihadassi",
+          "mode": "list",
+          "cachedResultName": "Jihadassi",
+          "cachedResultUrl": "https://github.com/Jihadassi"
+        },
+        "repository": {
+          "__rl": true,
+          "value": "AI-Software-Factory",
+          "mode": "list",
+          "cachedResultName": "AI-Software-Factory",
+          "cachedResultUrl": "https://github.com/Jihadassi/AI-Software-Factory"
+        },
+        "issueNumber": "={{ $('Split Results').first().json.issue_number }}",
+        "editFields": {
+          "labels": [
+            {
+              "label": "Waiting for you"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1.1,
+      "position": [
+        1008,
+        0
+      ],
+      "id": "68b0f7e9-75d5-4019-a0ee-7e4ab395a4c2",
+      "name": "Set Waiting For You",
+      "webhookId": "2edaa7b3-0ea9-4f77-9ec0-3b825e62e3ef",
+      "credentials": {
+        "githubApi": {
+          "id": "G9F4RPJAFFQUi70B",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8765/ack",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  issue_number: $('Split Results').first().json.issue_number\n}) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1216,
+        0
+      ],
+      "id": "70b4209f-78d3-461c-9df4-8acb6167ac5a",
+      "name": "Acknowledge QUESTION",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "36pCNUx08pRbCYFt",
+          "name": "Header Auth account"
+        },
+        "githubApi": {
+          "id": "G9F4RPJAFFQUi70B",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "edit",
+        "owner": {
+          "__rl": true,
+          "value": "Jihadassi",
+          "mode": "list",
+          "cachedResultName": "Jihadassi",
+          "cachedResultUrl": "https://github.com/Jihadassi"
+        },
+        "repository": {
+          "__rl": true,
+          "value": "AI-Software-Factory",
+          "mode": "list",
+          "cachedResultName": "AI-Software-Factory",
+          "cachedResultUrl": "https://github.com/Jihadassi/AI-Software-Factory"
+        },
+        "issueNumber": "={{ $('Split Results').first().json.issue_number }}",
+        "editFields": {
+          "labels": [
+            {
+              "label": "Stuck"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1.1,
+      "position": [
+        800,
+        160
+      ],
+      "id": "71bd4d89-2760-430d-b67c-ba7e02f40a4b",
+      "name": "Set Stuck",
+      "webhookId": "2edaa7b3-0ea9-4f77-9ec0-3b825e62e3ef",
+      "credentials": {
+        "githubApi": {
+          "id": "G9F4RPJAFFQUi70B",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8765/ack",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  issue_number: $('Split Results').first().json.issue_number\n}) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1008,
+        160
+      ],
+      "id": "f278ddf5-4000-4733-9016-56c56a8c7fbe",
+      "name": "Acknowledge STUCK",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "36pCNUx08pRbCYFt",
+          "name": "Header Auth account"
+        },
+        "githubApi": {
+          "id": "G9F4RPJAFFQUi70B",
+          "name": "GitHub account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get Runner Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Runner Results": {
+      "main": [
+        [
+          {
+            "node": "Split Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Results": {
+      "main": [
+        [
+          {
+            "node": "Check Result Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Result Status": {
+      "main": [
+        [
+          {
+            "node": "Create Pull Request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Post Agent Question",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Set Stuck",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Pull Request": {
+      "main": [
+        [
+          {
+            "node": "Acknowledge DONE",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post Agent Question": {
+      "main": [
+        [
+          {
+            "node": "Set Waiting For You",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Waiting For You": {
+      "main": [
+        [
+          {
+            "node": "Acknowledge QUESTION",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Stuck": {
+      "main": [
+        [
+          {
+            "node": "Acknowledge STUCK",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "1a497b6e-ebf5-46a7-80c9-f8e675d2de58",
+  "meta": {
+    "instanceId": "f9eee61085d2e29fcdbcc5c7bdb1624dc1630052a23df8e922f9bdcb4aeeaeab"
+  },
+  "nodeGroups": [],
+  "id": "1W5hxk4ccTYJ6Tvn",
+  "tags": []
+}
