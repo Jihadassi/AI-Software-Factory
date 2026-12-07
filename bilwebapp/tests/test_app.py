@@ -95,6 +95,48 @@ class CatalogTests(unittest.TestCase):
     def test_search_uses_the_homepage_route(self):
         self.assertEqual(self.client.get("/search").status_code, 404)
 
+    def test_make_filter_lists_distinct_catalog_makes_and_matches_exactly(self):
+        with closing(sqlite3.connect(self.database)) as connection, connection:
+            connection.execute("UPDATE cars SET make = 'Ford' WHERE id = 2")
+            connection.execute("UPDATE cars SET make = 'Ford Performance' WHERE id = 3")
+
+        page = self.client.get("/", query_string={"make_filter": "Ford"}).text
+        self.assertIn('<select id="make-filter" name="make_filter">', page)
+        self.assertEqual(page.count('<option value="Ford"'), 1)
+        self.assertIn('<option value="Ford" selected>Ford</option>', page)
+        self.assertIn('<option value="Ford Performance">Ford Performance</option>', page)
+        self.assertEqual(re.findall(r'href="/cars/(\d+)"', page), ["2", "1"])
+
+    def test_make_filter_combines_with_search_and_sort(self):
+        with closing(sqlite3.connect(self.database)) as connection, connection:
+            connection.executemany(
+                "UPDATE cars SET make = ?, model = ?, price = ? WHERE id = ?",
+                [
+                    ("Ford", "EV A", 300000, 1),
+                    ("Ford", "EV B", 200000, 2),
+                    ("Ford Performance", "EV C", 100000, 3),
+                ],
+            )
+
+        filters = {"make": "for", "model": "ev", "sort": "price-asc"}
+        for selected_make, expected in (("Ford", ["2", "1"]), ("", ["3", "2", "1"])):
+            with self.subTest(selected_make=selected_make):
+                page = self.client.get(
+                    "/", query_string={**filters, "make_filter": selected_make}
+                ).text
+                self.assertEqual(re.findall(r'href="/cars/(\d+)"', page), expected)
+                self.assertIn('name="make" type="search" value="for"', page)
+                self.assertIn('name="model" type="search" value="ev"', page)
+                self.assertIn('<option value="price-asc" selected>', page)
+                if not selected_make:
+                    self.assertIn('<option value="" selected>Alle bilmærker</option>', page)
+
+        for search in ({"make": "Performance"}, {"model": "EV C"}):
+            with self.subTest(search=search):
+                page = self.client.get("/", query_string={**search, "make_filter": "Ford"}).text
+                self.assertNotIn('class="car-card"', page)
+                self.assertIn("Ingen biler matcher din søgning.", page)
+
     def test_sort_orders_cars_by_numeric_price_and_year(self):
         with closing(sqlite3.connect(self.database)) as connection, connection:
             connection.executemany(

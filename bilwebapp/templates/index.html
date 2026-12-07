@@ -21,6 +21,14 @@
       <label for="model">Model
         <input id="model" name="model" type="search" value="{{ model }}">
       </label>
+      <label for="make-filter">Filtrér efter bilmærke
+        <select id="make-filter" name="make_filter">
+          <option value=""{% if not make_filter %} selected{% endif %}>Alle bilmærker</option>
+          {% for catalog_make in makes %}
+            <option value="{{ catalog_make }}"{% if catalog_make == make_filter %} selected{% endif %}>{{ catalog_make }}</option>
+          {% endfor %}
+        </select>
+      </label>
       <label for="sort">Sortér efter
         <select id="sort" name="sort">
           {% for value, (label, _) in sort_options.items() %}
@@ -52,7 +60,7 @@
             </li>
           {% endfor %}
         </ul>
-      {% elif make or model %}
+      {% elif make or model or make_filter %}
         <p class="empty-message">Ingen biler matcher din søgning.</p>
       {% else %}
         <p class="empty-message">Der er endnu ingen biler i kataloget.</p>
