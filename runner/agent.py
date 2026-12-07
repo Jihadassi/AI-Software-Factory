@@ -4,7 +4,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from git_handler import WORKSPACE, prepare_branch, push_branch
+from git_handler import WORKSPACE, git, prepare_branch, push_branch
 
 TIMEOUT = 30 * 60
 
@@ -17,8 +17,11 @@ def run_task(issue_number, specification):
         "message": ""
     }
 
+    branch_prepared = False
+
     try:
         prepare_branch(issue_number)
+        branch_prepared = True
 
         prompt = f"""
         Implement GitHub issue #{issue_number}.
@@ -72,7 +75,8 @@ def run_task(issue_number, specification):
 
             message = output.read_text().strip()
 
-        status = message.splitlines()[0].strip()
+        lines = message.splitlines()
+        status = lines[0].strip() if lines else ""
 
         if status not in ("DONE", "QUESTION", "STUCK"):
             raise RuntimeError("Invalid agent response")
@@ -84,5 +88,20 @@ def run_task(issue_number, specification):
 
     except Exception as error:
         result["message"] = str(error)
+
+    finally:
+        if branch_prepared:
+            try:
+                if git("status", "--porcelain"):
+                    raise RuntimeError(
+                        "Uncommitted changes preserved. "
+                        "Manual review required."
+                    )
+
+                git("switch", "main")
+
+            except Exception as error:
+                result["status"] = "STUCK"
+                result["message"] += f"\n{error}"
 
     return result
