@@ -1,3 +1,4 @@
+
 #!/bin/bash
 set -e
 
@@ -92,6 +93,11 @@ sys.exit(0 if health["busy"] is False and results["results"] == [] else 1)
     curl -fsS "$URL/health" 2>/dev/null \
       || echo "Stoppet"
     echo
+    ;;
+
+  factory-web)
+    cd "$REPO"
+    bilwebapp/.venv/bin/python -m flask --app bilwebapp.app run
     ;;
 
 esac
