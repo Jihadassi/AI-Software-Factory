@@ -1,3 +1,4 @@
+import re
 import sqlite3
 import unittest
 from contextlib import closing
@@ -94,6 +95,58 @@ class CatalogTests(unittest.TestCase):
     def test_search_uses_the_homepage_route(self):
         self.assertEqual(self.client.get("/search").status_code, 404)
 
+    def test_sort_orders_cars_by_numeric_price_and_year(self):
+        with closing(sqlite3.connect(self.database)) as connection, connection:
+            connection.executemany(
+                "UPDATE cars SET price = ?, year = ? WHERE id = ?",
+                [(100000, 2022, 1), (90000, 2024, 2), (200000, 2019, 3)],
+            )
+
+        for sort, expected in (
+            ("price-asc", ["2", "1", "3"]),
+            ("price-desc", ["3", "1", "2"]),
+            ("year-asc", ["3", "1", "2"]),
+            ("year-desc", ["2", "1", "3"]),
+        ):
+            with self.subTest(sort=sort):
+                page = self.client.get("/", query_string={"sort": sort}).text
+                self.assertIn(f'<option value="{sort}" selected>', page)
+                self.assertEqual(re.findall(r'href="/cars/(\d+)"', page), expected)
+
+    def test_sort_applies_to_search_matches_and_keeps_unknown_values_last(self):
+        with closing(sqlite3.connect(self.database)) as connection, connection:
+            connection.executemany(
+                "UPDATE cars SET make = ?, model = ?, price = ?, year = ? WHERE id = ?",
+                [
+                    ("Match", "EV A", 200000, 2023, 1),
+                    ("Match", "EV B", 100000, 2020, 2),
+                    ("Match", "EV C", None, None, 3),
+                ],
+            )
+            connection.execute(
+                """
+                INSERT INTO cars (make, model, image, image_author, source_url,
+                                  license_name, license_url, year, price)
+                SELECT make, 'Excluded', image, image_author, source_url,
+                       license_name, license_url, year, price
+                FROM cars WHERE id = 1
+                """
+            )
+
+        for sort, expected in (
+            ("price-asc", ["2", "1", "3"]),
+            ("price-desc", ["1", "2", "3"]),
+            ("year-asc", ["2", "1", "3"]),
+            ("year-desc", ["1", "2", "3"]),
+            ("price; invalid SQL", ["1", "2", "3"]),
+        ):
+            with self.subTest(sort=sort):
+                page = self.client.get(
+                    "/", query_string={"make": " match ", "model": "ev", "sort": sort}
+                ).text
+                self.assertEqual(re.findall(r'href="/cars/(\d+)"', page), expected)
+                self.assertIn("<p>3 biler</p>", page)
+
     def test_catalog_links_to_each_cars_details_and_back(self):
         overview = self.client.get("/").text
         with closing(sqlite3.connect(self.database)) as connection:
@@ -118,7 +171,7 @@ class CatalogTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertEqual(self.client.get(path).status_code, 404)
 
-    def test_startup_adds_year_to_legacy_catalog_and_preserves_existing_values(self):
+    def test_startup_adds_sort_columns_to_legacy_catalog_and_preserves_values(self):
         legacy_database = self.database.with_name("legacy.sqlite3")
         with closing(sqlite3.connect(legacy_database)) as connection:
             connection.executescript(
@@ -147,6 +200,9 @@ class CatalogTests(unittest.TestCase):
         self.assertIn("Eksisterende fotograf", page)
 
         with closing(sqlite3.connect(legacy_database)) as connection, connection:
-            connection.execute("UPDATE cars SET year = 2022 WHERE id = 42")
+            connection.execute("UPDATE cars SET year = 2022, price = 100000 WHERE id = 42")
         restarted = create_app(config).test_client()
         self.assertIn("Årgang: 2022", restarted.get("/cars/42").text)
+        with closing(sqlite3.connect(legacy_database)) as connection:
+            price = connection.execute("SELECT price FROM cars WHERE id = 42").fetchone()
+            self.assertEqual(price, (100000,))

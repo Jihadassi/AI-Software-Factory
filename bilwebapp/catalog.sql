@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS cars (
     license_name TEXT NOT NULL,
     license_url TEXT NOT NULL,
     year INTEGER,
+    price INTEGER,
     UNIQUE (make, model)
 );
 
