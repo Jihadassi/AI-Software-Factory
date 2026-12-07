@@ -48,7 +48,7 @@ main { padding-block: clamp(1.75rem, 5vw, 3.5rem); }
   color: #405d7e;
 }
 
-.catalog-search input {
+.catalog-search :is(input, select) {
   box-sizing: border-box;
   width: 100%;
   padding: .5rem .75rem;
@@ -57,6 +57,7 @@ main { padding-block: clamp(1.75rem, 5vw, 3.5rem); }
   font: inherit;
   font-weight: 400;
   color: #10233b;
+  background: #fff;
 }
 
 .section-heading {
@@ -142,7 +143,7 @@ h3 { font-size: 1.5rem; }
 
 .credit a { color: #28496d; }
 
-a:focus-visible, .catalog-search input:focus-visible {
+a:focus-visible, .catalog-search :is(input, select):focus-visible {
   outline: 2px solid #28496d;
   outline-offset: 3px;
 }

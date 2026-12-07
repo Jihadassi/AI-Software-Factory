@@ -5,6 +5,13 @@ from pathlib import Path
 from flask import Flask, abort, render_template, request
 
 PROJECT_DIR = Path(__file__).resolve().parent
+SORT_OPTIONS = {
+    "": ("Mærke og model", "make, model"),
+    "price-asc": ("Pris – billigste først", "price ASC NULLS LAST, make, model"),
+    "price-desc": ("Pris – dyreste først", "price DESC NULLS LAST, make, model"),
+    "year-desc": ("Årgang – nyeste først", "year DESC NULLS LAST, make, model"),
+    "year-asc": ("Årgang – ældste først", "year ASC NULLS LAST, make, model"),
+}
 
 
 def create_app(test_config=None):
@@ -18,28 +25,36 @@ def create_app(test_config=None):
     with closing(sqlite3.connect(database)) as connection:
         with connection:
             connection.execute("BEGIN IMMEDIATE")
-            columns = connection.execute("PRAGMA table_info(cars)").fetchall()
-            if columns and "year" not in {column[1] for column in columns}:
-                connection.execute("ALTER TABLE cars ADD COLUMN year INTEGER")
+            columns = {row[1] for row in connection.execute("PRAGMA table_info(cars)")}
+            if columns:
+                for column in ("year", "price"):
+                    if column not in columns:
+                        connection.execute(f"ALTER TABLE cars ADD COLUMN {column} INTEGER")
         connection.executescript((PROJECT_DIR / "catalog.sql").read_text(encoding="utf-8"))
 
     @app.get("/")
     def index():
         make = request.args.get("make", "").strip()
         model = request.args.get("model", "").strip()
+        sort = request.args.get("sort", "")
+        if sort not in SORT_OPTIONS:
+            sort = ""
+        _, order_by = SORT_OPTIONS[sort]
         with closing(sqlite3.connect(database)) as connection:
             connection.row_factory = sqlite3.Row
             connection.create_function("casefold", 1, str.casefold)
             cars = connection.execute(
-                """
+                f"""
                 SELECT * FROM cars
                 WHERE instr(casefold(make), ?) > 0
                   AND instr(casefold(model), ?) > 0
-                ORDER BY make, model
+                ORDER BY {order_by}
                 """,
                 (make.casefold(), model.casefold()),
             ).fetchall()
-        return render_template("index.html", cars=cars, make=make, model=model)
+        return render_template(
+            "index.html", cars=cars, make=make, model=model, sort=sort, sort_options=SORT_OPTIONS
+        )
 
     @app.get("/cars/<int(signed=True):car_id>")
     def car_detail(car_id):
