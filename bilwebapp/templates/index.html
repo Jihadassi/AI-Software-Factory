@@ -42,7 +42,7 @@
     <div id="catalog-results" aria-live="polite">
       <div class="section-heading">
         <h2>Biler i kataloget</h2>
-        <p>{{ cars|length }} {{ 'bil' if cars|length == 1 else 'biler' }}</p>
+        <p>Viser {{ cars|length }} af {{ total_cars }} {{ 'bil' if total_cars == 1 else 'biler' }}</p>
       </div>
       {% if cars %}
         <ul class="car-grid">

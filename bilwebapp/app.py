@@ -44,6 +44,8 @@ def create_app(test_config=None):
         with closing(sqlite3.connect(database)) as connection:
             connection.row_factory = sqlite3.Row
             connection.create_function("casefold", 1, str.casefold)
+            connection.execute("BEGIN")
+            total_cars = connection.execute("SELECT COUNT(*) FROM cars").fetchone()[0]
             makes = [
                 row["make"]
                 for row in connection.execute("SELECT DISTINCT make FROM cars ORDER BY make")
@@ -61,6 +63,7 @@ def create_app(test_config=None):
         return render_template(
             "index.html",
             cars=cars,
+            total_cars=total_cars,
             make=make,
             model=model,
             makes=makes,
