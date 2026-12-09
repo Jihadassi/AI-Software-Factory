@@ -54,14 +54,28 @@ class CatalogTests(unittest.TestCase):
     def test_empty_catalog_has_a_message(self):
         with closing(sqlite3.connect(self.database)) as connection, connection:
             connection.execute("DELETE FROM cars")
-        self.assertIn("Der er endnu ingen biler", self.client.get("/").get_data(as_text=True))
+        page = self.client.get("/").text
+        self.assertIn("Der er endnu ingen biler", page)
+        self.assertIn("<p>Viser 0 af 0 biler</p>", page)
+
+    def test_count_updates_with_make_filter_and_when_it_is_cleared(self):
+        for selected_make, expected in (("", 3), ("Ford", 1), ("", 3)):
+            with self.subTest(selected_make=selected_make):
+                page = self.client.get("/", query_string={"make_filter": selected_make}).text
+                self.assertIn(f"<p>Viser {expected} af 3 biler</p>", page)
+                self.assertEqual(page.count('class="car-card"'), expected)
+
+    def test_count_uses_singular_for_a_one_car_catalog(self):
+        with closing(sqlite3.connect(self.database)) as connection, connection:
+            connection.execute("DELETE FROM cars WHERE make != 'Ford'")
+        self.assertIn("<p>Viser 1 af 1 bil</p>", self.client.get("/").text)
 
     def test_search_fields_and_blank_filters(self):
         page = self.client.get("/", query_string={"make": "", "model": "  "}).text
         self.assertIn('<label for="make">Bilmærke', page)
         self.assertIn('<label for="model">Model', page)
         self.assertEqual(page.count('class="car-card"'), 3)
-        self.assertIn("<p>3 biler</p>", page)
+        self.assertIn("<p>Viser 3 af 3 biler</p>", page)
 
     def test_search_matches_partial_make_or_model_and_ignores_case(self):
         for filters, car in (
@@ -73,14 +87,14 @@ class CatalogTests(unittest.TestCase):
                 page = self.client.get("/", query_string=filters).text
                 self.assertEqual(page.count('class="car-card"'), 1)
                 self.assertIn(f'alt="{car}"', page)
-                self.assertIn("<p>1 bil</p>", page)
+                self.assertIn("<p>Viser 1 af 3 biler</p>", page)
 
     def test_search_requires_both_filters_to_match_and_treats_wildcards_literally(self):
         for filters in ({"make": "Ford", "model": "Yaris"}, {"make": "%"}):
             with self.subTest(filters=filters):
                 page = self.client.get("/", query_string=filters).text
                 self.assertNotIn('class="car-card"', page)
-                self.assertIn("<p>0 biler</p>", page)
+                self.assertIn("<p>Viser 0 af 3 biler</p>", page)
                 self.assertIn("Ingen biler matcher din søgning.", page)
 
     def test_search_uses_current_sqlite_data_and_matches_unicode_case(self):
@@ -216,7 +230,7 @@ class CatalogTests(unittest.TestCase):
                     "/", query_string={"make": " match ", "model": "ev", "sort": sort}
                 ).text
                 self.assertEqual(re.findall(r'href="/cars/(\d+)"', page), expected)
-                self.assertIn("<p>3 biler</p>", page)
+                self.assertIn("<p>Viser 3 af 4 biler</p>", page)
 
     def test_catalog_links_to_each_cars_details_and_back(self):
         overview = self.client.get("/").text
