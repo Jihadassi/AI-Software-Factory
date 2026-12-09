@@ -1,3 +1,4 @@
+
 import os
 import signal
 import subprocess
@@ -7,6 +8,88 @@ from pathlib import Path
 from git_handler import WORKSPACE, git, prepare_branch, push_branch
 
 TIMEOUT = 30 * 60
+TEST_TIMEOUT = 120
+PYTHON = WORKSPACE / "bilwebapp/.venv/bin/python"
+
+
+def is_test_file(path):
+    parts = Path(path).parts
+    name = Path(path).name
+
+    return (
+        "tests" in parts
+        or "test" in parts
+        or name.startswith("test_")
+        or name.endswith("_test.py")
+    )
+
+
+def check_changes():
+    changed = set(
+        git("diff", "--name-only", "origin/main").splitlines()
+    )
+
+    changed.update(
+        git("ls-files", "--others", "--exclude-standard").splitlines()
+    )
+
+    existing = set(
+        git("ls-tree", "-r", "--name-only", "origin/main").splitlines()
+    )
+
+    code_changes = [
+        path for path in changed
+        if not is_test_file(path)
+        and not path.startswith(".github/")
+        and Path(path).suffix in (
+            ".py", ".js", ".html", ".css", ".sql"
+        )
+    ]
+
+    flagged_files = sorted(
+        path for path in changed
+        if path.startswith(".github/")
+        or (path in existing and is_test_file(path))
+    )
+
+    return code_changes, flagged_files
+
+
+def run_tests():
+    environment = {
+        key: value
+        for key, value in os.environ.items()
+        if key not in (
+            "RUNNER_TOKEN",
+            "GITHUB_TOKEN",
+            "GH_TOKEN"
+        )
+    }
+
+    completed = subprocess.run(
+        [
+            str(PYTHON),
+            "-m", "unittest", "discover",
+            "-s", "bilwebapp/tests",
+            "-v"
+        ],
+        cwd=WORKSPACE,
+        capture_output=True,
+        text=True,
+        timeout=TEST_TIMEOUT,
+        env=environment
+    )
+
+    output = (
+        completed.stdout + "\n" + completed.stderr
+    ).strip()
+
+    passed = (
+        completed.returncode == 0
+        and "Ran 0 tests" not in output
+    )
+
+    return passed, output
 
 
 def run_task(issue_number, specification):
@@ -14,7 +97,10 @@ def run_task(issue_number, specification):
         "issue_number": issue_number,
         "branch": f"issue-{issue_number}",
         "status": "STUCK",
-        "message": ""
+        "message": "",
+        "test_results": "",
+        "flagged": False,
+        "flagged_files": []
     }
 
     branch_prepared = False
@@ -59,7 +145,11 @@ def run_task(issue_number, specification):
                 start_new_session=True,
                 env={
                     k: v for k, v in os.environ.items()
-                    if k != "RUNNER_TOKEN"
+                    if k not in (
+                        "RUNNER_TOKEN",
+                        "GITHUB_TOKEN",
+                        "GH_TOKEN"
+                    )
                 }
             )
 
@@ -81,13 +171,53 @@ def run_task(issue_number, specification):
         if status not in ("DONE", "QUESTION", "STUCK"):
             raise RuntimeError("Invalid agent response")
 
-        push_branch(issue_number)
-
-        result["status"] = status
         result["message"] = message
 
+        if status == "DONE":
+            code_changes, flagged_files = check_changes()
+
+            result["flagged"] = bool(flagged_files)
+            result["flagged_files"] = flagged_files
+
+            if not code_changes:
+                raise RuntimeError(
+                    "Runner check failed: No code changes detected."
+                )
+
+            passed, test_output = run_tests()
+
+            result["test_results"] = test_output
+
+            result["message"] += (
+                "\n\n## Independent runner test results\n\n"
+                f"```\n{test_output}\n```"
+            )
+
+            if not passed:
+                raise RuntimeError(
+                    "Runner check failed: Tests did not pass."
+                )
+
+            if flagged_files:
+                result["message"] += (
+                    "\n\n## WARNING: Flagged\n\n"
+                    "The agent changed existing tests or .github/.\n"
+                    "Manual review is required.\n\n"
+                    + "\n".join(
+                        f"- {path}" for path in flagged_files
+                    )
+                )
+
+            push_branch(issue_number)
+
+        elif status == "QUESTION":
+            push_branch(issue_number)
+
+        result["status"] = status
+
     except Exception as error:
-        result["message"] = str(error)
+        result["status"] = "STUCK"
+        result["message"] += f"\n{error}"
 
     finally:
         if branch_prepared:

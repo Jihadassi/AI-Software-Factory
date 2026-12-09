@@ -143,48 +143,6 @@
     },
     {
       "parameters": {
-        "operation": "edit",
-        "owner": {
-          "__rl": true,
-          "value": "Jihadassi",
-          "mode": "list",
-          "cachedResultName": "Jihadassi",
-          "cachedResultUrl": "https://github.com/Jihadassi"
-        },
-        "repository": {
-          "__rl": true,
-          "value": "AI-Software-Factory",
-          "mode": "list",
-          "cachedResultName": "AI-Software-Factory",
-          "cachedResultUrl": "https://github.com/Jihadassi/AI-Software-Factory"
-        },
-        "issueNumber": "={{ $json.number }}",
-        "editFields": {
-          "labels": [
-            {
-              "label": "Your QA"
-            }
-          ]
-        }
-      },
-      "type": "n8n-nodes-base.github",
-      "typeVersion": 1.1,
-      "position": [
-        1072,
-        0
-      ],
-      "id": "89505b88-c010-40ba-8f53-d8db01ce7674",
-      "name": "Set Your QA",
-      "webhookId": "087252c1-8c78-4179-90db-ee0b01cc324d",
-      "credentials": {
-        "githubApi": {
-          "id": "G9F4RPJAFFQUi70B",
-          "name": "GitHub account"
-        }
-      }
-    },
-    {
-      "parameters": {
         "resource": "repository",
         "operation": "getPullRequests",
         "owner": {
@@ -345,6 +303,97 @@
           "name": "GitHub account"
         }
       }
+    },
+    {
+      "parameters": {
+        "operation": "edit",
+        "owner": {
+          "__rl": true,
+          "value": "Jihadassi",
+          "mode": "list",
+          "cachedResultName": "Jihadassi",
+          "cachedResultUrl": "https://github.com/Jihadassi"
+        },
+        "repository": {
+          "__rl": true,
+          "value": "AI-Software-Factory",
+          "mode": "list",
+          "cachedResultName": "AI-Software-Factory",
+          "cachedResultUrl": "https://github.com/Jihadassi/AI-Software-Factory"
+        },
+        "issueNumber": "={{ $json.number }}",
+        "editFields": {
+          "labels": [
+            {
+              "label": "={{ $json.labels.some(label => label.name === 'Flagged') ? 'Your QA,Flagged' : 'Your QA' }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1.1,
+      "position": [
+        912,
+        400
+      ],
+      "id": "93c95d8a-cc7c-4366-9bc0-29431c52b452",
+      "name": "Set Your QA old",
+      "webhookId": "087252c1-8c78-4179-90db-ee0b01cc324d",
+      "credentials": {
+        "githubApi": {
+          "id": "G9F4RPJAFFQUi70B",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.github.com/repos/Jihadassi/AI-Software-Factory/issues/{{ $json.number }}/labels",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"labels\": [\"Your QA\"]\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1072,
+        0
+      ],
+      "id": "d55e6ed9-ee5b-45a2-8b77-2a66a9c0ad06",
+      "name": "Set Your QA",
+      "credentials": {
+        "githubApi": {
+          "id": "G9F4RPJAFFQUi70B",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "DELETE",
+        "url": "=https://api.github.com/repos/Jihadassi/AI-Software-Factory/issues/{{ $('Get PR Issue').item.json.number }}/labels/Building",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1232,
+        0
+      ],
+      "id": "939ca930-2ba3-4c5d-b1e3-d4c6bcab08b7",
+      "name": "Remove Building",
+      "credentials": {
+        "githubApi": {
+          "id": "G9F4RPJAFFQUi70B",
+          "name": "GitHub account"
+        }
+      }
     }
   ],
   "pinData": {},
@@ -452,6 +501,17 @@
           }
         ]
       ]
+    },
+    "Set Your QA": {
+      "main": [
+        [
+          {
+            "node": "Remove Building",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "active": false,
@@ -459,7 +519,7 @@
     "executionOrder": "v1",
     "binaryMode": "separate"
   },
-  "versionId": "b04589f8-f344-4df3-9462-9c8c2d075089",
+  "versionId": "dbcef5ab-044f-4f4d-b781-c563cbe732f7",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "f9eee61085d2e29fcdbcc5c7bdb1624dc1630052a23df8e922f9bdcb4aeeaeab"
