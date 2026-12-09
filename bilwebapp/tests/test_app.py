@@ -185,6 +185,33 @@ class CatalogTests(unittest.TestCase):
                 page = self.client.get("/", query_string={"sort": sort}).text
                 self.assertEqual(re.findall(r'href="/cars/(\d+)"', page), expected)
 
+    def test_oldest_first_combines_with_search_and_exact_make_filter(self):
+        with closing(sqlite3.connect(self.database)) as connection, connection:
+            connection.executemany(
+                "UPDATE cars SET make = ?, model = ?, year = ? WHERE id = ?",
+                [
+                    ("Ford", "EV A", 2024, 1),
+                    ("Ford", "EV B", 2020, 2),
+                    ("Ford Performance", "EV C", 2018, 3),
+                ],
+            )
+            connection.execute(
+                """
+                INSERT INTO cars (make, model, image, image_author, source_url,
+                                  license_name, license_url, year)
+                SELECT make, 'Other', image, image_author, source_url,
+                       license_name, license_url, 2017
+                FROM cars WHERE id = 1
+                """
+            )
+
+        response = self.client.get(
+            "/",
+            query_string={"make": "for", "model": "ev", "make_filter": "Ford", "sort": "year-asc"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(re.findall(r'href="/cars/(\d+)"', response.text), ["2", "1"])
+
     def test_restart_fills_missing_demo_price_and_year_independently(self):
         with closing(sqlite3.connect(self.database)) as connection, connection:
             connection.execute("UPDATE cars SET year = 2022, price = NULL WHERE make = 'Ford'")
