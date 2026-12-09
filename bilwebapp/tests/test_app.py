@@ -185,6 +185,53 @@ class CatalogTests(unittest.TestCase):
                 page = self.client.get("/", query_string={"sort": sort}).text
                 self.assertEqual(re.findall(r'href="/cars/(\d+)"', page), expected)
 
+    def test_oldest_first_combines_with_search_and_exact_make_filter(self):
+        with closing(sqlite3.connect(self.database)) as connection, connection:
+            connection.executemany(
+                "UPDATE cars SET make = ?, model = ?, year = ? WHERE id = ?",
+                [
+                    ("Ford", "EV A", 2024, 1),
+                    ("Ford", "EV B", 2020, 2),
+                    ("Ford Performance", "EV C", 2018, 3),
+                ],
+            )
+            connection.execute(
+                """
+                INSERT INTO cars (make, model, image, image_author, source_url,
+                                  license_name, license_url, year)
+                SELECT make, 'Other', image, image_author, source_url,
+                       license_name, license_url, 2017
+                FROM cars WHERE id = 1
+                """
+            )
+
+        response = self.client.get(
+            "/",
+            query_string={"make": "for", "model": "ev", "make_filter": "Ford", "sort": "year-asc"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(re.findall(r'href="/cars/(\d+)"', response.text), ["2", "1"])
+
+    def test_seeded_cars_sort_by_production_start_year(self):
+        response = self.client.get("/", query_string={"sort": "year-asc"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(re.findall(r'href="/cars/(\d+)"', response.text), ["3", "1", "2"])
+
+    def test_restart_corrects_previous_seed_years(self):
+        with closing(sqlite3.connect(self.database)) as connection, connection:
+            connection.execute("UPDATE cars SET year = 2021")
+            connection.execute("UPDATE cars SET price = 100000 WHERE make = 'Ford'")
+
+        restarted = create_app(self.config).test_client()
+        response = restarted.get("/", query_string={"sort": "year-asc"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(re.findall(r'href="/cars/(\d+)"', response.text), ["3", "1", "2"])
+        with closing(sqlite3.connect(self.database)) as connection:
+            self.assertEqual(
+                connection.execute("SELECT id, year, price FROM cars ORDER BY id").fetchall(),
+                [(1, 2020, 100000), (2, 2021, 329995), (3, 2001, 79995)],
+            )
+
     def test_restart_fills_missing_demo_price_and_year_independently(self):
         with closing(sqlite3.connect(self.database)) as connection, connection:
             connection.execute("UPDATE cars SET year = 2022, price = NULL WHERE make = 'Ford'")
@@ -195,7 +242,7 @@ class CatalogTests(unittest.TestCase):
         with closing(sqlite3.connect(self.database)) as connection:
             self.assertEqual(
                 connection.execute("SELECT make, year, price FROM cars ORDER BY make").fetchall(),
-                [("Ford", 2022, 349995), ("Hyundai", 2021, 100000), ("Toyota", 2021, 79995)],
+                [("Ford", 2022, 349995), ("Hyundai", 2021, 100000), ("Toyota", 2001, 79995)],
             )
 
     def test_sort_applies_to_search_matches_and_keeps_unknown_values_last(self):
@@ -235,16 +282,16 @@ class CatalogTests(unittest.TestCase):
     def test_catalog_links_to_each_cars_details_and_back(self):
         overview = self.client.get("/").text
         with closing(sqlite3.connect(self.database)) as connection:
-            cars = connection.execute("SELECT id, make, model, image FROM cars").fetchall()
+            cars = connection.execute("SELECT id, make, model, image, year FROM cars").fetchall()
 
-        for car_id, make, model, image in cars:
+        for car_id, make, model, image, year in cars:
             with self.subTest(car_id=car_id):
                 path = f"/cars/{car_id}"
                 self.assertIn(f'href="{path}"', overview)
                 response = self.client.get(path)
                 self.assertEqual(response.status_code, 200)
                 self.assertIn(f"<h1>{make} {model}</h1>", response.text)
-                self.assertIn("Årgang: 2021", response.text)
+                self.assertIn(f"Årgang: {year}", response.text)
                 self.assertIn(f'src="/static/images/{image}"', response.text)
                 self.assertIn('href="/static/style.css"', response.text)
                 self.assertIn(
@@ -281,7 +328,7 @@ class CatalogTests(unittest.TestCase):
         config = {**self.config, "DATABASE": legacy_database}
         legacy_client = create_app(config).test_client()
         page = legacy_client.get("/cars/42").text
-        self.assertIn("Årgang: 2021", page)
+        self.assertIn("Årgang: 2020", page)
         self.assertIn("Eksisterende fotograf", page)
 
         with closing(sqlite3.connect(legacy_database)) as connection, connection:
