@@ -15,8 +15,8 @@
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.4,
       "position": [
-        0,
-        0
+        192,
+        -240
       ],
       "id": "55c83fcd-ed8f-4851-8c74-7dca7f731c33",
       "name": "Schedule Trigger"
@@ -51,8 +51,8 @@
       "type": "n8n-nodes-base.splitOut",
       "typeVersion": 1,
       "position": [
-        368,
-        0
+        192,
+        256
       ],
       "id": "0823492a-8264-4813-b1ba-805a11f7f09e",
       "name": "Split Results"
@@ -142,8 +142,8 @@
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.4,
       "position": [
-        544,
-        -16
+        384,
+        240
       ],
       "id": "e5b3d36c-22a3-4500-8347-86357dffda92",
       "name": "Check Result Status"
@@ -156,14 +156,20 @@
         "nodeCredentialType": "githubApi",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({\n  title: \"Implement issue #\" + $json.issue_number,\n  head: $json.branch,\n  base: \"main\",\n  body: $json.message + \"\\n\\nCloses #\" + $json.issue_number\n}) }}",
-        "options": {}
+        "jsonBody": "={{ JSON.stringify({\n  title: \"Implement issue #\" + $('Split Results').first().json.issue_number,\n  head: $('Split Results').first().json.branch,\n  base: \"main\",\n  body: $('Split Results').first().json.message + \"\\n\\nCloses #\" + $('Split Results').first().json.issue_number\n}) }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          }
+        }
       },
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        800,
-        -256
+        640,
+        64
       ],
       "id": "454551dd-147f-4ad6-a0c7-f5fdfaba39b2",
       "name": "Create Pull Request",
@@ -192,8 +198,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        1200,
-        -160
+        1248,
+        80
       ],
       "id": "6a3a2d7e-81a4-48e9-991a-1686fedabc67",
       "name": "Acknowledge DONE",
@@ -231,8 +237,8 @@
       "type": "n8n-nodes-base.github",
       "typeVersion": 1.1,
       "position": [
-        800,
-        0
+        640,
+        256
       ],
       "id": "2fa4b25d-eb25-4656-8dd2-1fe15448f937",
       "name": "Post Agent Question",
@@ -273,8 +279,8 @@
       "type": "n8n-nodes-base.github",
       "typeVersion": 1.1,
       "position": [
-        992,
-        0
+        832,
+        256
       ],
       "id": "68b0f7e9-75d5-4019-a0ee-7e4ab395a4c2",
       "name": "Set Waiting For You",
@@ -300,8 +306,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        1200,
-        0
+        1040,
+        256
       ],
       "id": "70b4209f-78d3-461c-9df4-8acb6167ac5a",
       "name": "Acknowledge QUESTION",
@@ -345,8 +351,8 @@
       "type": "n8n-nodes-base.github",
       "typeVersion": 1.1,
       "position": [
-        800,
-        160
+        640,
+        464
       ],
       "id": "71bd4d89-2760-430d-b67c-ba7e02f40a4b",
       "name": "Set Stuck",
@@ -372,8 +378,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        992,
-        160
+        832,
+        464
       ],
       "id": "f278ddf5-4000-4733-9016-56c56a8c7fbe",
       "name": "Acknowledge STUCK",
@@ -416,8 +422,8 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
       "position": [
-        976,
-        -256
+        832,
+        64
       ],
       "id": "2df5759b-4237-47b1-9eec-7f88b36bc788",
       "name": "Is Flagged"
@@ -425,7 +431,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "https://api.github.com/repos/Jihadassi/AI-Software-Factory/issues/{{ $('Split Results').first().json.issue_number }}/labels",
+        "url": "=https://api.github.com/repos/Jihadassi/AI-Software-Factory/issues/{{ $('Split Results').first().json.issue_number }}/labels",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "githubApi",
         "sendBody": true,
@@ -436,8 +442,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        1200,
-        -336
+        1040,
+        -32
       ],
       "id": "bc64935a-ba93-42cd-9ebe-761af5aaaa0d",
       "name": "Add Flagged",
@@ -451,6 +457,17 @@
           "name": "GitHub account"
         }
       }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2000,
+        32
+      ],
+      "id": "546b75c2-a55c-4c6e-884f-7e30aafcdad1",
+      "name": "Sticky Note"
     }
   ],
   "pinData": {},
@@ -574,6 +591,17 @@
           }
         ]
       ]
+    },
+    "Add Flagged": {
+      "main": [
+        [
+          {
+            "node": "Acknowledge DONE",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "active": false,
@@ -581,7 +609,7 @@
     "executionOrder": "v1",
     "binaryMode": "separate"
   },
-  "versionId": "f78e4882-4d25-414a-9327-d1bcecd7858c",
+  "versionId": "5c6146d3-489d-45a1-8831-ee789513a641",
   "meta": {
     "instanceId": "f9eee61085d2e29fcdbcc5c7bdb1624dc1630052a23df8e922f9bdcb4aeeaeab"
   },
