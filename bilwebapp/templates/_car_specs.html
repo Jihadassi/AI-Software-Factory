@@ -1,0 +1,2 @@
+<p>Årgang: {{ car.year if car.year is not none else 'Ukendt' }}</p>
+<p>Demopris: {{ '{:,}'.format(car.price).replace(',', '.') ~ ' kr.' if car.price is not none else 'Ukendt' }}</p>

@@ -26,7 +26,25 @@ VALUES
      'CC0 1.0', 'https://creativecommons.org/publicdomain/zero/1.0/', 2021, 329995),
     ('Toyota', 'Yaris TS', 'toyota-yaris-ts.jpg', 'crash71100',
      'https://commons.wikimedia.org/wiki/File:Toyota_Yaris_TS_2021.jpg',
-     'CC0 1.0', 'https://creativecommons.org/publicdomain/zero/1.0/', 2001, 79995)
+     'CC0 1.0', 'https://creativecommons.org/publicdomain/zero/1.0/', 2001, 79995),
+    ('BMW', 'i3', 'https://thumb.wikimedia.org/wikipedia/commons/thumb/d/df/BMW_i3_front.jpg/960px-BMW_i3_front.jpg', 'Frank Schulenburg',
+     'https://commons.wikimedia.org/wiki/File:BMW_i3_front.jpg',
+     'CC0 1.0', 'https://creativecommons.org/publicdomain/zero/1.0/', 2013, 119995),
+    ('Fiat', '500 (2007)', 'https://thumb.wikimedia.org/wikipedia/commons/thumb/0/03/Fiat_500_%282007%29_front.jpg/960px-Fiat_500_%282007%29_front.jpg', 'Matthias93',
+     'https://commons.wikimedia.org/wiki/File:Fiat_500_(2007)_front.jpg',
+     'CC BY-SA 3.0', 'https://creativecommons.org/licenses/by-sa/3.0/', 2007, 59995),
+    ('Kia', 'EV6', 'https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a3/Kia_ev6_1gen_front.jpg/960px-Kia_ev6_1gen_front.jpg', 'Nord794ub',
+     'https://commons.wikimedia.org/wiki/File:Kia_ev6_1gen_front.jpg',
+     'CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/', 2021, 339995),
+    ('Mazda', 'MX-5 (NA)', 'https://thumb.wikimedia.org/wikipedia/commons/thumb/7/71/1991_Mazda_MX-5_Miata_in_Classic_Red%2C_Front_Right%2C_07-15-2022.jpg/960px-1991_Mazda_MX-5_Miata_in_Classic_Red%2C_Front_Right%2C_07-15-2022.jpg', 'Elise240SX',
+     'https://commons.wikimedia.org/wiki/File:1991_Mazda_MX-5_Miata_in_Classic_Red,_Front_Right,_07-15-2022.jpg',
+     'CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/', 1989, 109995),
+    ('Škoda', 'Enyaq iV', 'https://thumb.wikimedia.org/wikipedia/commons/thumb/4/47/%C5%A0koda_Enyaq_-_front_view.jpg/960px-%C5%A0koda_Enyaq_-_front_view.jpg', 'Ssu',
+     'https://commons.wikimedia.org/wiki/File:%C5%A0koda_Enyaq_-_front_view.jpg',
+     'CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/', 2020, 309995),
+    ('Volkswagen', 'ID.3', 'https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cf/2020_Volkswagen_ID.3_1st_Front_%281%29.jpg/960px-2020_Volkswagen_ID.3_1st_Front_%281%29.jpg', 'Vauxford',
+     'https://commons.wikimedia.org/wiki/File:2020_Volkswagen_ID.3_1st_Front_(1).jpg',
+     'CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/', 2019, 229995)
 ON CONFLICT (make, model) DO UPDATE SET
     year = COALESCE(cars.year, excluded.year),
     price = COALESCE(cars.price, excluded.price)
