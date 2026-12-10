@@ -1,5 +1,6 @@
 <figure class="car-photo">
-  <img src="{{ url_for('static', filename='images/' ~ car.image) }}"
+  {% set photo_url = car.image if car.image.startswith('https://thumb.wikimedia.org/') else url_for('static', filename='images/' ~ car.image) %}
+  <img src="{{ photo_url }}"
        alt="{{ car.make }} {{ car.model }}">
   <figcaption class="photo-fallback" hidden>Billede ikke tilgængeligt</figcaption>
 </figure>
