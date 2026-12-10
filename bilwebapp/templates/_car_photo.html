@@ -1,4 +1,4 @@
-<figure class="car-photo">
+<figure class="car-photo{% if car.make == 'BMW' and car.model == 'i3' and car.year == 2013 %} car-photo--contain{% endif %}">
   {% set photo_url = car.image if car.image.startswith('https://thumb.wikimedia.org/') else url_for('static', filename='images/' ~ car.image) %}
   <img src="{{ photo_url }}"
        alt="{{ car.make }} {{ car.model }}">
