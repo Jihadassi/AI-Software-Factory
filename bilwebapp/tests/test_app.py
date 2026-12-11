@@ -70,6 +70,47 @@ class CatalogTests(unittest.TestCase):
         self.assertIn("Ændret model", page)
         self.assertNotIn(">Mustang Mach-E<", page)
 
+    def test_bmw_i3_uses_the_catalog_photo_frame_in_overview_and_details(self):
+        overview = self.client.get("/").text
+        bmw_card = next(
+            card
+            for card in re.findall(r'<li class="car-card">.*?</li>', overview, re.DOTALL)
+            if 'alt="BMW i3"' in card
+        )
+        detail_path = re.search(r'href="(/cars/\d+)"', bmw_card).group(1)
+        for page in (bmw_card, self.client.get(detail_path).text):
+            self.assertIn('<figure class="car-photo">', page)
+            self.assertIn('/960px-BMW_i3_%289776269723%29.jpg"', page)
+            self.assertIn('File:BMW_i3_%289776269723%29.jpg"', page)
+            self.assertIn("Rutger van der Maar", page)
+            self.assertIn("CC BY 2.0", page)
+
+    def test_restart_replaces_both_previous_bmw_photos_and_preserves_its_price(self):
+        for old_image in (
+            "d/df/BMW_i3_front.jpg/960px-BMW_i3_front.jpg",
+            "0/01/BMW-i3-Side.JPG/960px-BMW-i3-Side.JPG",
+        ):
+            with self.subTest(old_image=old_image):
+                with closing(sqlite3.connect(self.database)) as connection, connection:
+                    connection.execute(
+                        """
+                        UPDATE cars SET image = ?, image_author = 'Tidligere fotograf',
+                            source_url = 'https://commons.wikimedia.org/wiki/File:Old.jpg',
+                            license_name = 'CC0 1.0',
+                            license_url = 'https://creativecommons.org/publicdomain/zero/1.0/',
+                            price = 100000
+                        WHERE make = 'BMW' AND model = 'i3'
+                        """,
+                        ("https://thumb.wikimedia.org/wikipedia/commons/thumb/" + old_image,),
+                    )
+
+                page = create_app(self.config).test_client().get("/?make=BMW&model=i3").text
+                self.assertIn('/960px-BMW_i3_%289776269723%29.jpg"', page)
+                self.assertIn("Rutger van der Maar", page)
+                self.assertIn('href="https://creativecommons.org/licenses/by/2.0/"', page)
+                self.assertIn("Demopris: 100.000 kr.", page)
+                self.assertNotIn(old_image, page)
+
     def test_restart_preserves_existing_data_without_duplicate_seeds(self):
         with closing(sqlite3.connect(self.database)) as connection, connection:
             connection.execute("UPDATE cars SET image_author = 'Ny kreditering' WHERE make = 'Ford'")
