@@ -14,6 +14,24 @@ CREATE TABLE IF NOT EXISTS cars (
     UNIQUE (make, model)
 );
 
+CREATE TRIGGER IF NOT EXISTS validate_new_car
+AFTER INSERT ON cars
+BEGIN
+    SELECT RAISE(ABORT, 'New cars require complete specifications and photo credits')
+    WHERE trim(NEW.make) = '' OR trim(NEW.model) = ''
+       OR NEW.year IS NULL OR NEW.price IS NULL
+       OR trim(NEW.image) = '' OR trim(NEW.image_author) = ''
+       OR trim(NEW.source_url) = '' OR trim(NEW.license_name) = '' OR trim(NEW.license_url) = '';
+
+    SELECT RAISE(ABORT, 'New cars require a distinct make and photo')
+    WHERE EXISTS (
+        SELECT 1 FROM cars
+        WHERE id != NEW.id
+          AND (trim(make) = trim(NEW.make) COLLATE NOCASE
+               OR image = NEW.image OR source_url = NEW.source_url)
+    );
+END;
+
 -- Demonstration prices are stored in whole Danish kroner (DKK).
 -- Catalog years represent the start of production for each model.
 INSERT INTO cars (make, model, image, image_author, source_url, license_name, license_url, year, price)
@@ -44,7 +62,34 @@ VALUES
      'CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/', 2020, 309995),
     ('Volkswagen', 'ID.3', 'https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cf/2020_Volkswagen_ID.3_1st_Front_%281%29.jpg/960px-2020_Volkswagen_ID.3_1st_Front_%281%29.jpg', 'Vauxford',
      'https://commons.wikimedia.org/wiki/File:2020_Volkswagen_ID.3_1st_Front_(1).jpg',
-     'CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/', 2019, 229995)
+     'CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/', 2019, 229995),
+    ('Audi', 'e-tron', 'https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8a/2019_Audi_e-Tron_Front.jpg/960px-2019_Audi_e-Tron_Front.jpg', 'Vauxford',
+     'https://commons.wikimedia.org/wiki/File:2019_Audi_e-Tron_Front.jpg',
+     'CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/', 2018, 289995),
+    ('Dacia', 'Sandero Stepway (III)', 'https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9d/2021_Dacia_Sandero_Stepway_Prestige_TCE_1.0_Front.jpg/960px-2021_Dacia_Sandero_Stepway_Prestige_TCE_1.0_Front.jpg', 'Vauxford',
+     'https://commons.wikimedia.org/wiki/File:2021_Dacia_Sandero_Stepway_Prestige_TCE_1.0_Front.jpg',
+     'CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/', 2020, 109995),
+    ('Honda', 'e', 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/05/2020_Honda_e_Advance.jpg/960px-2020_Honda_e_Advance.jpg', 'Vauxford',
+     'https://commons.wikimedia.org/wiki/File:2020_Honda_e_Advance.jpg',
+     'CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/', 2020, 149995),
+    ('Mercedes-Benz', 'SLC', 'https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4c/2020_Mercedes-Benz_SLC_200_Final_Edition_2.0_Front.jpg/960px-2020_Mercedes-Benz_SLC_200_Final_Edition_2.0_Front.jpg', 'Vauxford',
+     'https://commons.wikimedia.org/wiki/File:2020_Mercedes-Benz_SLC_200_Final_Edition_2.0_Front.jpg',
+     'CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/', 2016, 259995),
+    ('MINI', 'Cooper SE', 'https://thumb.wikimedia.org/wikipedia/commons/thumb/0/08/2020_Mini_Cooper_S_Electric_Level_1_Front.jpg/960px-2020_Mini_Cooper_S_Electric_Level_1_Front.jpg', 'Vauxford',
+     'https://commons.wikimedia.org/wiki/File:2020_Mini_Cooper_S_Electric_Level_1_Front.jpg',
+     'CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/', 2019, 159995),
+    ('Mitsubishi', 'ASX (I)', 'https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cb/2020_Mitsubishi_ASX_Exceed_2.0_Front.jpg/960px-2020_Mitsubishi_ASX_Exceed_2.0_Front.jpg', 'Vauxford',
+     'https://commons.wikimedia.org/wiki/File:2020_Mitsubishi_ASX_Exceed_2.0_Front.jpg',
+     'CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/', 2010, 99995),
+    ('Nissan', 'Leaf (ZE1)', 'https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5b/2018_Nissan_Leaf_Tekna_Front.jpg/960px-2018_Nissan_Leaf_Tekna_Front.jpg', 'Vauxford (lysjustering af Smnt)',
+     'https://commons.wikimedia.org/wiki/File:2018_Nissan_Leaf_Tekna_Front.jpg',
+     'CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/', 2017, 129995),
+    ('Peugeot', 'e-208', 'https://thumb.wikimedia.org/wikipedia/commons/thumb/1/14/2020_Peugeot_e-208_GT.jpg/960px-2020_Peugeot_e-208_GT.jpg', 'Vauxford',
+     'https://commons.wikimedia.org/wiki/File:2020_Peugeot_e-208_GT.jpg',
+     'CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/', 2019, 139995),
+    ('Vauxhall', 'Mokka-e', 'https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1f/2021_Vauxhall_Mokka-e_Launch_Edition_Front.jpg/960px-2021_Vauxhall_Mokka-e_Launch_Edition_Front.jpg', 'Vauxford',
+     'https://commons.wikimedia.org/wiki/File:2021_Vauxhall_Mokka-e_Launch_Edition_Front.jpg',
+     'CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/', 2020, 169995)
 ON CONFLICT (make, model) DO UPDATE SET
     year = COALESCE(cars.year, excluded.year),
     price = COALESCE(cars.price, excluded.price)
