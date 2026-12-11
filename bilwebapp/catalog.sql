@@ -27,9 +27,9 @@ VALUES
     ('Toyota', 'Yaris TS', 'toyota-yaris-ts.jpg', 'crash71100',
      'https://commons.wikimedia.org/wiki/File:Toyota_Yaris_TS_2021.jpg',
      'CC0 1.0', 'https://creativecommons.org/publicdomain/zero/1.0/', 2001, 79995),
-    ('BMW', 'i3', 'https://thumb.wikimedia.org/wikipedia/commons/thumb/0/01/BMW-i3-Side.JPG/960px-BMW-i3-Side.JPG', 'RudolfSimon',
-     'https://commons.wikimedia.org/wiki/File:BMW-i3-Side.JPG',
-     'CC BY-SA 3.0', 'https://creativecommons.org/licenses/by-sa/3.0/', 2013, 119995),
+    ('BMW', 'i3', 'https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c3/BMW_i3_%289776269723%29.jpg/960px-BMW_i3_%289776269723%29.jpg', 'Rutger van der Maar',
+     'https://commons.wikimedia.org/wiki/File:BMW_i3_%289776269723%29.jpg',
+     'CC BY 2.0', 'https://creativecommons.org/licenses/by/2.0/', 2013, 119995),
     ('Fiat', '500 (2007)', 'https://thumb.wikimedia.org/wikipedia/commons/thumb/0/03/Fiat_500_%282007%29_front.jpg/960px-Fiat_500_%282007%29_front.jpg', 'Matthias93',
      'https://commons.wikimedia.org/wiki/File:Fiat_500_(2007)_front.jpg',
      'CC BY-SA 3.0', 'https://creativecommons.org/licenses/by-sa/3.0/', 2007, 59995),
@@ -59,12 +59,15 @@ WHERE make = 'Toyota' AND model = 'Yaris TS' AND year = 2021;
 
 -- Replace the former factory photo in existing catalogs.
 UPDATE cars SET
-    image = 'https://thumb.wikimedia.org/wikipedia/commons/thumb/0/01/BMW-i3-Side.JPG/960px-BMW-i3-Side.JPG',
-    image_author = 'RudolfSimon',
-    source_url = 'https://commons.wikimedia.org/wiki/File:BMW-i3-Side.JPG',
-    license_name = 'CC BY-SA 3.0',
-    license_url = 'https://creativecommons.org/licenses/by-sa/3.0/'
+    image = 'https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c3/BMW_i3_%289776269723%29.jpg/960px-BMW_i3_%289776269723%29.jpg',
+    image_author = 'Rutger van der Maar',
+    source_url = 'https://commons.wikimedia.org/wiki/File:BMW_i3_%289776269723%29.jpg',
+    license_name = 'CC BY 2.0',
+    license_url = 'https://creativecommons.org/licenses/by/2.0/'
 WHERE make = 'BMW' AND model = 'i3' AND year = 2013
-  AND image = 'https://thumb.wikimedia.org/wikipedia/commons/thumb/d/df/BMW_i3_front.jpg/960px-BMW_i3_front.jpg';
+  AND image IN (
+    'https://thumb.wikimedia.org/wikipedia/commons/thumb/d/df/BMW_i3_front.jpg/960px-BMW_i3_front.jpg',
+    'https://thumb.wikimedia.org/wikipedia/commons/thumb/0/01/BMW-i3-Side.JPG/960px-BMW-i3-Side.JPG'
+  );
 
 COMMIT;

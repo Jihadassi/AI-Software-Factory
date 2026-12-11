@@ -104,8 +104,6 @@ main { padding-block: clamp(1.75rem, 5vw, 3.5rem); }
   object-fit: cover;
 }
 
-.car-photo--contain img { object-fit: contain; }
-
 .car-photo img[hidden] { display: none; }
 
 .car-info { padding: 1.25rem 1.25rem 0; }

@@ -70,7 +70,7 @@ class CatalogTests(unittest.TestCase):
         self.assertIn("Ændret model", page)
         self.assertNotIn(">Mustang Mach-E<", page)
 
-    def test_bmw_i3_uses_the_full_car_photo_in_overview_and_details(self):
+    def test_bmw_i3_uses_the_catalog_photo_frame_in_overview_and_details(self):
         overview = self.client.get("/").text
         bmw_card = next(
             card
@@ -79,36 +79,37 @@ class CatalogTests(unittest.TestCase):
         )
         detail_path = re.search(r'href="(/cars/\d+)"', bmw_card).group(1)
         for page in (bmw_card, self.client.get(detail_path).text):
-            self.assertIn('class="car-photo car-photo--contain"', page)
-            self.assertIn('/960px-BMW-i3-Side.JPG"', page)
-            self.assertIn('File:BMW-i3-Side.JPG"', page)
-            self.assertIn("RudolfSimon", page)
-            self.assertIn("CC BY-SA 3.0", page)
-        self.assertEqual(overview.count('class="car-photo car-photo--contain"'), 1)
+            self.assertIn('<figure class="car-photo">', page)
+            self.assertIn('/960px-BMW_i3_%289776269723%29.jpg"', page)
+            self.assertIn('File:BMW_i3_%289776269723%29.jpg"', page)
+            self.assertIn("Rutger van der Maar", page)
+            self.assertIn("CC BY 2.0", page)
 
-        with self.client.get("/static/style.css") as stylesheet:
-            self.assertIn(".car-photo--contain img { object-fit: contain; }", stylesheet.text)
+    def test_restart_replaces_both_previous_bmw_photos_and_preserves_its_price(self):
+        for old_image in (
+            "d/df/BMW_i3_front.jpg/960px-BMW_i3_front.jpg",
+            "0/01/BMW-i3-Side.JPG/960px-BMW-i3-Side.JPG",
+        ):
+            with self.subTest(old_image=old_image):
+                with closing(sqlite3.connect(self.database)) as connection, connection:
+                    connection.execute(
+                        """
+                        UPDATE cars SET image = ?, image_author = 'Tidligere fotograf',
+                            source_url = 'https://commons.wikimedia.org/wiki/File:Old.jpg',
+                            license_name = 'CC0 1.0',
+                            license_url = 'https://creativecommons.org/publicdomain/zero/1.0/',
+                            price = 100000
+                        WHERE make = 'BMW' AND model = 'i3'
+                        """,
+                        ("https://thumb.wikimedia.org/wikipedia/commons/thumb/" + old_image,),
+                    )
 
-    def test_restart_replaces_the_old_bmw_photo_and_preserves_its_price(self):
-        with closing(sqlite3.connect(self.database)) as connection, connection:
-            connection.execute(
-                """
-                UPDATE cars SET image = ?, image_author = 'Frank Schulenburg',
-                    source_url = 'https://commons.wikimedia.org/wiki/File:BMW_i3_front.jpg',
-                    license_name = 'CC0 1.0',
-                    license_url = 'https://creativecommons.org/publicdomain/zero/1.0/',
-                    price = 100000
-                WHERE make = 'BMW' AND model = 'i3'
-                """,
-                ("https://thumb.wikimedia.org/wikipedia/commons/thumb/d/df/"
-                 "BMW_i3_front.jpg/960px-BMW_i3_front.jpg",),
-            )
-
-        page = create_app(self.config).test_client().get("/?make=BMW&model=i3").text
-        self.assertIn('/960px-BMW-i3-Side.JPG"', page)
-        self.assertIn("RudolfSimon", page)
-        self.assertIn("Demopris: 100.000 kr.", page)
-        self.assertNotIn("BMW_i3_front.jpg", page)
+                page = create_app(self.config).test_client().get("/?make=BMW&model=i3").text
+                self.assertIn('/960px-BMW_i3_%289776269723%29.jpg"', page)
+                self.assertIn("Rutger van der Maar", page)
+                self.assertIn('href="https://creativecommons.org/licenses/by/2.0/"', page)
+                self.assertIn("Demopris: 100.000 kr.", page)
+                self.assertNotIn(old_image, page)
 
     def test_restart_preserves_existing_data_without_duplicate_seeds(self):
         with closing(sqlite3.connect(self.database)) as connection, connection:
