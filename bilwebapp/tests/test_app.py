@@ -16,14 +16,14 @@ class CatalogTests(unittest.TestCase):
         self.config = {"TESTING": True, "DATABASE": self.database}
         self.client = create_app(self.config).test_client()
 
-    def test_homepage_renders_seeded_cars_and_local_images(self):
+    def test_homepage_renders_original_cars_and_local_images(self):
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
         for car in ("Ford Mustang Mach-E", "Hyundai IONIQ 5", "Toyota Yaris TS"):
             self.assertIn(f'alt="{car}"', response.get_data(as_text=True))
 
         with closing(sqlite3.connect(self.database)) as connection:
-            filenames = connection.execute("SELECT image FROM cars").fetchall()
+            filenames = connection.execute("SELECT image FROM cars WHERE id IN (1, 2, 3)").fetchall()
 
         self.assertEqual(len(filenames), 3)
         for (filename,) in filenames:
@@ -32,6 +32,44 @@ class CatalogTests(unittest.TestCase):
                     self.assertEqual(image.status_code, 200)
                     self.assertEqual(image.mimetype, "image/jpeg")
                     self.assertTrue(image.data.startswith(b"\xff\xd8"))
+
+    def test_cars_show_individual_specs_in_overview_and_details(self):
+        overview = self.client.get("/").text
+        self.assertIn("<p>Viser 18 af 18 biler</p>", overview)
+        cards = re.findall(r'<li class="car-card">.*?</li>', overview, re.DOTALL)
+        self.assertEqual(len(cards), 18)
+
+        for car, year, price in (
+            ("Audi e-tron", 2018, "289.995"),
+            ("Dacia Sandero Stepway (III)", 2020, "109.995"),
+            ("Honda e", 2020, "149.995"),
+            ("Mercedes-Benz SLC", 2016, "259.995"),
+            ("MINI Cooper SE", 2019, "159.995"),
+            ("Mitsubishi ASX (I)", 2010, "99.995"),
+            ("Nissan Leaf (ZE1)", 2017, "129.995"),
+            ("Peugeot e-208", 2019, "139.995"),
+            ("Vauxhall Mokka-e", 2020, "169.995"),
+            ("BMW i3", 2013, "119.995"),
+            ("Fiat 500 (2007)", 2007, "59.995"),
+            ("Kia EV6", 2021, "339.995"),
+            ("Mazda MX-5 (NA)", 1989, "109.995"),
+            ("Škoda Enyaq iV", 2020, "309.995"),
+            ("Volkswagen ID.3", 2019, "229.995"),
+        ):
+            with self.subTest(car=car):
+                matches = [card for card in cards if f'alt="{car}"' in card]
+                self.assertEqual(len(matches), 1)
+                card = matches[0]
+                detail_path = re.search(r'href="(/cars/\d+)"', card).group(1)
+                detail = self.client.get(detail_path)
+                self.assertEqual(detail.status_code, 200)
+                for page in (card, detail.text):
+                    self.assertIn('<figure class="car-photo">', page)
+                    self.assertIn(f"Årgang: {year}", page)
+                    self.assertIn(f"Demopris: {price} kr.", page)
+                    self.assertRegex(page, r'src="https://(?:thumb|upload)\.wikimedia\.org/')
+                    self.assertIn('href="https://commons.wikimedia.org/wiki/File:', page)
+                    self.assertIn('href="https://creativecommons.org/', page)
 
     def test_catalog_reflects_database_changes(self):
         with closing(sqlite3.connect(self.database)) as connection, connection:
@@ -42,6 +80,47 @@ class CatalogTests(unittest.TestCase):
         self.assertIn("Ændret model", page)
         self.assertNotIn(">Mustang Mach-E<", page)
 
+    def test_bmw_i3_uses_the_catalog_photo_frame_in_overview_and_details(self):
+        overview = self.client.get("/").text
+        bmw_card = next(
+            card
+            for card in re.findall(r'<li class="car-card">.*?</li>', overview, re.DOTALL)
+            if 'alt="BMW i3"' in card
+        )
+        detail_path = re.search(r'href="(/cars/\d+)"', bmw_card).group(1)
+        for page in (bmw_card, self.client.get(detail_path).text):
+            self.assertIn('<figure class="car-photo">', page)
+            self.assertIn('/960px-BMW_i3_%289776269723%29.jpg"', page)
+            self.assertIn('File:BMW_i3_%289776269723%29.jpg"', page)
+            self.assertIn("Rutger van der Maar", page)
+            self.assertIn("CC BY 2.0", page)
+
+    def test_restart_replaces_both_previous_bmw_photos_and_preserves_its_price(self):
+        for old_image in (
+            "d/df/BMW_i3_front.jpg/960px-BMW_i3_front.jpg",
+            "0/01/BMW-i3-Side.JPG/960px-BMW-i3-Side.JPG",
+        ):
+            with self.subTest(old_image=old_image):
+                with closing(sqlite3.connect(self.database)) as connection, connection:
+                    connection.execute(
+                        """
+                        UPDATE cars SET image = ?, image_author = 'Tidligere fotograf',
+                            source_url = 'https://commons.wikimedia.org/wiki/File:Old.jpg',
+                            license_name = 'CC0 1.0',
+                            license_url = 'https://creativecommons.org/publicdomain/zero/1.0/',
+                            price = 100000
+                        WHERE make = 'BMW' AND model = 'i3'
+                        """,
+                        ("https://thumb.wikimedia.org/wikipedia/commons/thumb/" + old_image,),
+                    )
+
+                page = create_app(self.config).test_client().get("/?make=BMW&model=i3").text
+                self.assertIn('/960px-BMW_i3_%289776269723%29.jpg"', page)
+                self.assertIn("Rutger van der Maar", page)
+                self.assertIn('href="https://creativecommons.org/licenses/by/2.0/"', page)
+                self.assertIn("Demopris: 100.000 kr.", page)
+                self.assertNotIn(old_image, page)
+
     def test_restart_preserves_existing_data_without_duplicate_seeds(self):
         with closing(sqlite3.connect(self.database)) as connection, connection:
             connection.execute("UPDATE cars SET image_author = 'Ny kreditering' WHERE make = 'Ford'")
@@ -49,7 +128,56 @@ class CatalogTests(unittest.TestCase):
         restarted = create_app(self.config).test_client()
         self.assertIn("Ny kreditering", restarted.get("/").get_data(as_text=True))
         with closing(sqlite3.connect(self.database)) as connection:
-            self.assertEqual(connection.execute("SELECT COUNT(*) FROM cars").fetchone()[0], 3)
+            self.assertEqual(connection.execute("SELECT COUNT(*) FROM cars").fetchone()[0], 18)
+
+    def test_startup_adds_nine_cars_to_existing_nine_car_catalog(self):
+        with closing(sqlite3.connect(self.database)) as connection, connection:
+            connection.execute("DELETE FROM cars WHERE id > 9")
+            connection.execute("UPDATE cars SET price = 100000 WHERE id = 1")
+
+        upgraded = create_app(self.config).test_client()
+        self.assertIn("<p>Viser 18 af 18 biler</p>", upgraded.get("/").text)
+        self.assertIn("Demopris: 100.000 kr.", upgraded.get("/cars/1").text)
+
+    def test_seeded_cars_use_distinct_makes_and_photos(self):
+        with closing(sqlite3.connect(self.database)) as connection:
+            counts = connection.execute(
+                "SELECT COUNT(DISTINCT make), COUNT(DISTINCT image), "
+                "COUNT(DISTINCT source_url) FROM cars"
+            ).fetchone()
+        self.assertEqual(counts, (18, 18, 18))
+
+    def test_insert_rejects_reused_makes_reused_photos_and_missing_specs(self):
+        valid = {
+            "make": "New make",
+            "image": "new.jpg",
+            "source": "https://example.com/new.jpg",
+            "year": 2020,
+            "price": 100000,
+        }
+        with closing(sqlite3.connect(self.database)) as connection:
+            ford_source = connection.execute(
+                "SELECT source_url FROM cars WHERE make = 'Ford'"
+            ).fetchone()[0]
+            for change in (
+                {"make": " ford "},
+                {"image": "ford-mustang-mach-e.jpg"},
+                {"source": ford_source},
+                {"image": ""},
+                {"year": None},
+                {"price": None},
+            ):
+                with self.subTest(change=change), self.assertRaises(sqlite3.IntegrityError):
+                    connection.execute(
+                        """
+                        INSERT INTO cars (make, model, image, image_author, source_url,
+                                          license_name, license_url, year, price)
+                        VALUES (:make, 'New model', :image, 'Photographer', :source,
+                                'CC0 1.0', 'https://creativecommons.org/publicdomain/zero/1.0/',
+                                :year, :price)
+                        """,
+                        {**valid, **change},
+                    )
 
     def test_empty_catalog_has_a_message(self):
         with closing(sqlite3.connect(self.database)) as connection, connection:
@@ -59,10 +187,10 @@ class CatalogTests(unittest.TestCase):
         self.assertIn("<p>Viser 0 af 0 biler</p>", page)
 
     def test_count_updates_with_make_filter_and_when_it_is_cleared(self):
-        for selected_make, expected in (("", 3), ("Ford", 1), ("", 3)):
+        for selected_make, expected in (("", 18), ("Ford", 1), ("", 18)):
             with self.subTest(selected_make=selected_make):
                 page = self.client.get("/", query_string={"make_filter": selected_make}).text
-                self.assertIn(f"<p>Viser {expected} af 3 biler</p>", page)
+                self.assertIn(f"<p>Viser {expected} af 18 biler</p>", page)
                 self.assertEqual(page.count('class="car-card"'), expected)
 
     def test_count_uses_singular_for_a_one_car_catalog(self):
@@ -74,8 +202,8 @@ class CatalogTests(unittest.TestCase):
         page = self.client.get("/", query_string={"make": "", "model": "  "}).text
         self.assertIn('<label for="make">Bilmærke', page)
         self.assertIn('<label for="model">Model', page)
-        self.assertEqual(page.count('class="car-card"'), 3)
-        self.assertIn("<p>Viser 3 af 3 biler</p>", page)
+        self.assertEqual(page.count('class="car-card"'), 18)
+        self.assertIn("<p>Viser 18 af 18 biler</p>", page)
 
     def test_search_matches_partial_make_or_model_and_ignores_case(self):
         for filters, car in (
@@ -87,14 +215,14 @@ class CatalogTests(unittest.TestCase):
                 page = self.client.get("/", query_string=filters).text
                 self.assertEqual(page.count('class="car-card"'), 1)
                 self.assertIn(f'alt="{car}"', page)
-                self.assertIn("<p>Viser 1 af 3 biler</p>", page)
+                self.assertIn("<p>Viser 1 af 18 biler</p>", page)
 
     def test_search_requires_both_filters_to_match_and_treats_wildcards_literally(self):
         for filters in ({"make": "Ford", "model": "Yaris"}, {"make": "%"}):
             with self.subTest(filters=filters):
                 page = self.client.get("/", query_string=filters).text
                 self.assertNotIn('class="car-card"', page)
-                self.assertIn("<p>Viser 0 af 3 biler</p>", page)
+                self.assertIn("<p>Viser 0 af 18 biler</p>", page)
                 self.assertIn("Ingen biler matcher din søgning.", page)
 
     def test_search_uses_current_sqlite_data_and_matches_unicode_case(self):
@@ -157,6 +285,7 @@ class CatalogTests(unittest.TestCase):
                 "UPDATE cars SET price = ?, year = ? WHERE id = ?",
                 [(100000, 2022, 1), (90000, 2024, 2), (200000, 2019, 3)],
             )
+            connection.execute("DELETE FROM cars WHERE id > 3")
 
         for sort, expected in (
             ("price-asc", ["2", "1", "3"]),
@@ -172,7 +301,7 @@ class CatalogTests(unittest.TestCase):
     def test_seeded_demo_prices_are_used_for_sorting(self):
         with closing(sqlite3.connect(self.database)) as connection:
             self.assertEqual(
-                connection.execute("SELECT make, model, price FROM cars ORDER BY make").fetchall(),
+                connection.execute("SELECT make, model, price FROM cars WHERE id <= 3 ORDER BY make").fetchall(),
                 [
                     ("Ford", "Mustang Mach-E", 349995),
                     ("Hyundai", "IONIQ 5", 329995),
@@ -180,7 +309,10 @@ class CatalogTests(unittest.TestCase):
                 ],
             )
 
-        for sort, expected in (("price-asc", ["3", "2", "1"]), ("price-desc", ["1", "2", "3"])):
+        for sort, expected in (
+            ("price-asc", ["5", "3", "15", "11", "7", "4", "16", "17", "12", "14", "18", "9", "13", "10", "8", "2", "6", "1"]),
+            ("price-desc", ["1", "6", "2", "8", "10", "13", "9", "18", "14", "12", "17", "16", "4", "11", "7", "15", "3", "5"]),
+        ):
             with self.subTest(sort=sort):
                 page = self.client.get("/", query_string={"sort": sort}).text
                 self.assertEqual(re.findall(r'href="/cars/(\d+)"', page), expected)
@@ -198,9 +330,9 @@ class CatalogTests(unittest.TestCase):
             connection.execute(
                 """
                 INSERT INTO cars (make, model, image, image_author, source_url,
-                                  license_name, license_url, year)
-                SELECT make, 'Other', image, image_author, source_url,
-                       license_name, license_url, 2017
+                                  license_name, license_url, year, price)
+                SELECT 'Other make', 'Other', 'other.jpg', image_author,
+                       'https://example.com/other.jpg', license_name, license_url, 2017, price
                 FROM cars WHERE id = 1
                 """
             )
@@ -215,20 +347,20 @@ class CatalogTests(unittest.TestCase):
     def test_seeded_cars_sort_by_production_start_year(self):
         response = self.client.get("/", query_string={"sort": "year-asc"})
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(re.findall(r'href="/cars/(\d+)"', response.text), ["3", "1", "2"])
+        self.assertEqual(re.findall(r'href="/cars/(\d+)"', response.text), ["7", "3", "5", "15", "4", "13", "16", "10", "14", "17", "9", "11", "1", "12", "18", "8", "2", "6"])
 
     def test_restart_corrects_previous_seed_years(self):
         with closing(sqlite3.connect(self.database)) as connection, connection:
-            connection.execute("UPDATE cars SET year = 2021")
+            connection.execute("UPDATE cars SET year = 2021 WHERE id <= 3")
             connection.execute("UPDATE cars SET price = 100000 WHERE make = 'Ford'")
 
         restarted = create_app(self.config).test_client()
         response = restarted.get("/", query_string={"sort": "year-asc"})
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(re.findall(r'href="/cars/(\d+)"', response.text), ["3", "1", "2"])
+        self.assertEqual(re.findall(r'href="/cars/(\d+)"', response.text), ["7", "3", "5", "15", "4", "13", "16", "10", "14", "17", "9", "11", "1", "12", "18", "8", "2", "6"])
         with closing(sqlite3.connect(self.database)) as connection:
             self.assertEqual(
-                connection.execute("SELECT id, year, price FROM cars ORDER BY id").fetchall(),
+                connection.execute("SELECT id, year, price FROM cars WHERE id <= 3 ORDER BY id").fetchall(),
                 [(1, 2020, 100000), (2, 2021, 329995), (3, 2001, 79995)],
             )
 
@@ -241,7 +373,7 @@ class CatalogTests(unittest.TestCase):
 
         with closing(sqlite3.connect(self.database)) as connection:
             self.assertEqual(
-                connection.execute("SELECT make, year, price FROM cars ORDER BY make").fetchall(),
+                connection.execute("SELECT make, year, price FROM cars WHERE id <= 3 ORDER BY make").fetchall(),
                 [("Ford", 2022, 349995), ("Hyundai", 2021, 100000), ("Toyota", 2001, 79995)],
             )
 
@@ -259,8 +391,8 @@ class CatalogTests(unittest.TestCase):
                 """
                 INSERT INTO cars (make, model, image, image_author, source_url,
                                   license_name, license_url, year, price)
-                SELECT make, 'Excluded', image, image_author, source_url,
-                       license_name, license_url, year, price
+                SELECT 'Excluded make', 'Excluded', 'excluded.jpg', image_author,
+                       'https://example.com/excluded.jpg', license_name, license_url, year, price
                 FROM cars WHERE id = 1
                 """
             )
@@ -277,7 +409,7 @@ class CatalogTests(unittest.TestCase):
                     "/", query_string={"make": " match ", "model": "ev", "sort": sort}
                 ).text
                 self.assertEqual(re.findall(r'href="/cars/(\d+)"', page), expected)
-                self.assertIn("<p>Viser 3 af 4 biler</p>", page)
+                self.assertIn("<p>Viser 3 af 19 biler</p>", page)
 
     def test_catalog_links_to_each_cars_details_and_back(self):
         overview = self.client.get("/").text
@@ -292,7 +424,8 @@ class CatalogTests(unittest.TestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertIn(f"<h1>{make} {model}</h1>", response.text)
                 self.assertIn(f"Årgang: {year}", response.text)
-                self.assertIn(f'src="/static/images/{image}"', response.text)
+                image_url = image if image.startswith("https://") else f"/static/images/{image}"
+                self.assertIn(f'src="{image_url}"', response.text)
                 self.assertIn('href="/static/style.css"', response.text)
                 self.assertIn(
                     '<a class="back-link" href="/">Tilbage til biloversigten</a>', response.text

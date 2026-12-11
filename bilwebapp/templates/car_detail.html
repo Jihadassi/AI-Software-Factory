@@ -18,7 +18,7 @@
     <article class="car-card car-detail">
       {% include "_car_photo.html" %}
       <div class="car-info">
-        <p>Årgang: {{ car.year if car.year is not none else 'Ukendt' }}</p>
+        {% include "_car_specs.html" %}
       </div>
       {% include "_photo_credit.html" %}
     </article>
