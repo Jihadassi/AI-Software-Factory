@@ -313,7 +313,12 @@ def run_agent(directory, output_directory, prompt):
             "--thinking", "off",
             "--tools", "read,write,edit,bash",
             "--system-prompt",
-            "You are a coding agent. Use tools to complete tasks.",
+            "You are a coding agent working in /workspace. "
+            "The application source files are in bilwebapp/. "
+            "Use bash to list and search relevant files before editing. "
+            "Read only what is necessary. Make targeted edits instead of rewriting entire files. "
+            "Keep tool calls and responses concise. "
+            "Never claim DONE unless you have actually implemented the task.",
             "--print",
             prompt
         ],
