@@ -11,7 +11,6 @@ TIMEOUT = 30 * 60
 TEST_TIMEOUT = 120
 PYTHON = WORKSPACE / "bilwebapp/.venv/bin/python"
 
-
 def is_test_file(path):
     parts = Path(path).parts
     name = Path(path).name
@@ -23,37 +22,48 @@ def is_test_file(path):
         or name.endswith("_test.py")
     )
 
+def is_code_file(path):
+    return (
+        not is_test_file(path)
+        and not path.startswith(".github/")
+        and Path(path).suffix in (
+            ".py", ".js", ".html", ".css", ".sql"
+        )
+    )
 
-def check_changes():
+def check_changes(start_commit):
     changed = set(
+        git("diff", "--name-only", start_commit).splitlines()
+    )
+
+    untracked = set(
+        git("ls-files", "--others", "--exclude-standard").splitlines()
+    )
+
+    changed.update(untracked)
+
+    code_changes = sorted(
+        path for path in changed
+        if is_code_file(path)
+    )
+
+    pr_changes = set(
         git("diff", "--name-only", "origin/main").splitlines()
     )
 
-    changed.update(
-        git("ls-files", "--others", "--exclude-standard").splitlines()
-    )
+    pr_changes.update(untracked)
 
     existing = set(
         git("ls-tree", "-r", "--name-only", "origin/main").splitlines()
     )
 
-    code_changes = [
-        path for path in changed
-        if not is_test_file(path)
-        and not path.startswith(".github/")
-        and Path(path).suffix in (
-            ".py", ".js", ".html", ".css", ".sql"
-        )
-    ]
-
     flagged_files = sorted(
-        path for path in changed
+        path for path in pr_changes
         if path.startswith(".github/")
         or (path in existing and is_test_file(path))
     )
 
     return code_changes, flagged_files
-
 
 def run_tests():
     environment = {
@@ -91,7 +101,6 @@ def run_tests():
 
     return passed, output
 
-
 def run_task(issue_number, specification):
     result = {
         "issue_number": issue_number,
@@ -109,6 +118,8 @@ def run_task(issue_number, specification):
         prepare_branch(issue_number)
         branch_prepared = True
 
+        start_commit = git("rev-parse", "HEAD")
+
         prompt = f"""
         Implement GitHub issue #{issue_number}.
 
@@ -118,6 +129,10 @@ def run_task(issue_number, specification):
         Instructions:
         - Implement only the approved task.
         - Ask instead of guessing.
+        - Read the latest owner feedback in the conversation.
+        - If the task is sent back for review corrections,
+          continue the existing implementation on this branch.
+        - Preserve existing functionality.
         - Write and run relevant tests.
         - Do not commit, push or create pull requests.
         - Do not switch branches.
@@ -174,15 +189,25 @@ def run_task(issue_number, specification):
         result["message"] = message
 
         if status == "DONE":
-            code_changes, flagged_files = check_changes()
+            code_changes, flagged_files = check_changes(
+                start_commit
+            )
 
             result["flagged"] = bool(flagged_files)
             result["flagged_files"] = flagged_files
 
             if not code_changes:
                 raise RuntimeError(
-                    "Runner check failed: No code changes detected."
+                    "Runner check failed: "
+                    "No new code changes detected in this run."
                 )
+
+            result["message"] += (
+                "\n\n## Code changes in this run\n\n"
+                + "\n".join(
+                    f"- {path}" for path in code_changes
+                )
+            )
 
             passed, test_output = run_tests()
 
