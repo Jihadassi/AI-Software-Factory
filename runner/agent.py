@@ -15,7 +15,7 @@ TEST_TIMEOUT = 120
 AGENT_IMAGE = "ai-factory-codex:0.174.0"
 AGENT_NETWORK = "ai-factory-net"
 OLLAMA_URL = "http://ai-factory-ollama:11434/v1"
-MODEL = "qwen2.5-coder:7b"
+MODEL = "qwen3:4b-instruct-2507-q4_K_M"
 
 
 def is_test_file(path):
@@ -268,11 +268,44 @@ def docker_run(network, mounts, command, timeout):
 
 def run_agent(directory, output_directory, prompt):
     # Fresh configuration for every task: no host login, MCP or credentials.
+    # Model metadata follows Ollama's Codex launcher (v0.40.13).
+    # Use direct tools, without freeform patch or parallel tool calls.
+    catalog = {"models": [{
+        "slug": MODEL,
+        "display_name": MODEL,
+        "context_window": 16384,
+        "shell_type": "default",
+        "visibility": "list",
+        "supported_in_api": True,
+        "priority": 0,
+        "truncation_policy": {"mode": "bytes", "limit": 10000},
+        "input_modalities": ["text"],
+        "base_instructions": (
+            "You are a coding agent working in /workspace. "
+            "Use the supplied shell tools to inspect and modify actual files. "
+            "Use small targeted edits and verify them by reading the changed files. "
+            "Do not merely describe changes or invent test results. "
+            "Follow the approved task and ask only if required information is missing."
+        ),
+        "support_verbosity": False,
+        "supports_parallel_tool_calls": False,
+        "supports_reasoning_summary_parameter": False,
+        "supported_reasoning_levels": [],
+        "default_reasoning_level": None,
+        "experimental_supported_tools": [],
+        "apply_patch_tool_type": None,
+        "include_apps_usage_instructions": False,
+        "tool_mode": "direct"
+    }]}
+    (output_directory / "models.json").write_text(
+        json.dumps(catalog), encoding="utf-8"
+    )
     config = f"""
 model = "{MODEL}"
 model_provider = "local_ollama"
 model_context_window = 16384
-model_reasoning_effort = "low"
+model_catalog_json = "/result/models.json"
+model_reasoning_effort = "none"
 web_search = "disabled"
 approval_policy = "never"
 sandbox_mode = "danger-full-access"
@@ -301,6 +334,7 @@ supports_websockets = false
 
     commands = []
     errors = []
+    completed_items = []
     for line in completed.stdout.splitlines():
         try:
             event = json.loads(line)
@@ -309,6 +343,8 @@ supports_websockets = false
         if not isinstance(event, dict):
             continue
         item = event.get("item", {})
+        if event.get("type") == "item.completed":
+            completed_items.append(str(item.get("type", "unknown")))
         if event.get("type") == "item.completed" and item.get("type") == "command_execution":
             commands.append(
                 f"{item.get('command', '')[:300]} (exit {item.get('exit_code')})"
@@ -319,6 +355,7 @@ supports_websockets = false
     evidence = "\n\n## Codex command execution\n" + (
         "\n".join(commands[-20:]) if commands else "No completed shell commands recorded."
     )
+    evidence += "\nCompleted item types: " + (", ".join(completed_items[-30:]) or "none")
     if errors:
         evidence += "\n" + "\n".join(errors[-5:])
 
@@ -431,6 +468,9 @@ def run_task(issue_number, specification):
 
         prompt = f"""
 Implement GitHub issue #{issue_number}.
+
+Project files (relative to /workspace):
+{chr(10).join(sorted(original))}
 
 Specification and conversation:
 {specification}
