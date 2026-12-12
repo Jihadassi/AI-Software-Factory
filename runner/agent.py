@@ -12,10 +12,10 @@ from git_handler import WORKSPACE, git, prepare_branch, push_branch
 TIMEOUT = 30 * 60
 TEST_TIMEOUT = 120
 
-AGENT_IMAGE = "ai-factory-pi:1.10.0"
+AGENT_IMAGE = "ai-factory-codex:0.174.0"
 AGENT_NETWORK = "ai-factory-net"
 OLLAMA_URL = "http://ai-factory-ollama:11434/v1"
-MODEL = "qwen3:4b-instruct-2507-q4_K_M"
+MODEL = "qwen3.5:9b"
 
 
 def is_test_file(path):
@@ -267,118 +267,70 @@ def docker_run(network, mounts, command, timeout):
 
 
 def run_agent(directory, output_directory, prompt):
-    models = {
-        "providers": {
-            "ollama": {
-                "baseUrl": OLLAMA_URL,
-                "api": "openai-completions",
-                "apiKey": "ollama",
-                "models": [
-                    {
-                        "id": MODEL,
-                        "contextWindow": 16384,
-                        "maxTokens": 4096
-                    }
-                ]
-            }
-        }
-    }
+    # Fresh configuration for every task: no host login, MCP or credentials.
+    config = f"""
+model = "{MODEL}"
+model_provider = "local_ollama"
+model_context_window = 16384
+model_reasoning_effort = "low"
+web_search = "disabled"
+approval_policy = "never"
+sandbox_mode = "danger-full-access"
 
-    config_file = output_directory / "models.json"
-    config_file.write_text(
-        json.dumps(models, indent=2),
-        encoding="utf-8"
-    )
+[model_providers.local_ollama]
+name = "Local Ollama"
+base_url = "{OLLAMA_URL}"
+wire_api = "responses"
+requires_openai_auth = false
+supports_websockets = false
+"""
+    (output_directory / "config.toml").write_text(config, encoding="utf-8")
 
     completed = docker_run(
         AGENT_NETWORK,
+        [(directory, "/workspace"), (output_directory, "/result")],
         [
-            (directory, "/workspace"),
-            (output_directory, "/result")
-        ],
-        [
-            "pi",
-            "--agent-dir", "/result",
-            "--offline",
-            "--no-session",
-            "--no-extensions",
-            "--no-mcp",
-            "--no-skills",
-            "--no-context-files",
-            "--no-prompt-templates",
-            "--no-approve",
-            "--provider", "ollama",
-            "--model", MODEL,
-            "--thinking", "off",
-            "--tools", "read,write,edit,bash",
-            "--append-system-prompt",
-            (
-                "The working directory is /workspace.\n"
-                "The application is located in bilwebapp/.\n"
-                "These project files are available:\n" 
-                + "\n".join(
-                    str(path.relative_to(directory))
-                    for path in sorted(directory.rglob("*"))
-                    if path.is_file()
-                )
-                + "\nUse the available tools to implement the task. "
-                "Make small, targeted edits. "
-                "Do not invent files or claim work you have not done."
-            ),
-            "--print", "--mode", "json",
+            "env", "CODEX_HOME=/result",
+            "codex", "exec", "--skip-git-repo-check",
+            "--sandbox", "danger-full-access",
+            "--json", "--output-last-message", "/result/final.txt",
             prompt
         ],
         TIMEOUT
     )
 
-    if completed.returncode != 0:
-        raise RuntimeError(
-            "Pi failed:\n" + completed.stderr[-4000:]
-        )
-
-    # Pi's JSON event stream distinguishes actual tool execution from
-    # the model's own description of its work.
-    message = ""
-    calls = []
+    commands = []
     errors = []
     for line in completed.stdout.splitlines():
-        if not line.strip():
-            continue
         try:
             event = json.loads(line)
         except json.JSONDecodeError:
             continue
         if not isinstance(event, dict):
             continue
-        if event.get("type") == "tool_execution_end":
-            name = str(event.get("toolName", "unknown"))
-            outcome = "ERROR" if event.get("isError") else "OK"
-            calls.append(f"{name}: {outcome}")
-            if event.get("isError"):
-                errors.append(json.dumps(event.get("result"), ensure_ascii=False)[:1500])
-        elif event.get("type") == "message_end":
-            item = event.get("message", {})
-            if item.get("role") == "assistant":
-                content = item.get("content", [])
-                if isinstance(content, list):
-                    message = "\n".join(
-                        part.get("text", "") for part in content
-                        if isinstance(part, dict) and part.get("type") == "text"
-                    ).strip()
-                elif isinstance(content, str):
-                    message = content.strip()
-                if item.get("errorMessage"):
-                    errors.append(str(item["errorMessage"])[:1500])
+        item = event.get("item", {})
+        if event.get("type") == "item.completed" and item.get("type") == "command_execution":
+            commands.append(
+                f"{item.get('command', '')[:300]} (exit {item.get('exit_code')})"
+            )
+        elif event.get("type") in ("error", "turn.failed"):
+            errors.append(str(event.get("message", event.get("error", "")))[:1000])
 
-    evidence = "\n\n## Pi tool execution\n" + (
-        "\n".join(calls) if calls else "No completed tool calls recorded."
+    evidence = "\n\n## Codex command execution\n" + (
+        "\n".join(commands[-20:]) if commands else "No completed shell commands recorded."
     )
     if errors:
-        evidence += "\nTool/model errors:\n" + "\n".join(errors)
+        evidence += "\n" + "\n".join(errors[-5:])
 
+    if completed.returncode != 0:
+        raise RuntimeError("Codex failed:\n" + completed.stderr[-4000:] + evidence)
+
+    final_file = output_directory / "final.txt"
+    if not final_file.is_file():
+        raise RuntimeError("Codex returned no final message." + evidence)
+    message = read_regular_file(final_file).decode("utf-8").strip()
     if not message:
-        raise RuntimeError("Pi returned no final assistant text" + evidence)
-
+        raise RuntimeError("Codex returned an empty final message." + evidence)
     return message + evidence
 
 
@@ -485,6 +437,9 @@ Specification and conversation:
 
 Instructions:
 - Implement only the approved task.
+- Use shell and file editing tools to make real changes before reporting DONE.
+- The current directory is /workspace; project files are under bilwebapp/.
+- Treat previous agent reports as history, not evidence that changes exist.
 - Ask instead of guessing.
 - Read the latest owner feedback in the conversation.
 - Continue the existing implementation for review corrections.

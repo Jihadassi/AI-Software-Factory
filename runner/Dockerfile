@@ -6,7 +6,7 @@ RUN apt-get update && \
 
 RUN npm install -g node@22.24.0
 
-RUN npm install -g @earendil-works/pi-coding-agent@1.10.0
+RUN npm install -g @openai/codex@0.174.0
 
 COPY bilwebapp/requirements.txt /tmp/requirements.txt
 RUN pip install --no-cache-dir -r /tmp/requirements.txt
