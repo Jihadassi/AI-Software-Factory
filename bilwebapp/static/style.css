@@ -34,6 +34,21 @@ h1 {
 
 main { padding-block: clamp(1.75rem, 5vw, 3.5rem); }
 
+.catalog-page {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  min-height: 100vh;
+}
+
+.catalog-footer {
+  padding-block: 1rem;
+  border-top: 1px solid #ccd5e0;
+  background: #fff;
+  color: #43556b;
+  font-size: .875rem;
+  text-align: center;
+}
+
 .catalog-search {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
