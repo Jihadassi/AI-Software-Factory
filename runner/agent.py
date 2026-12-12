@@ -121,6 +121,13 @@ def run_task(issue_number, specification):
         start_commit = git("rev-parse", "HEAD")
 
         prompt = f"""
+The repository owner has already approved this task.
+The workflow only dispatches approved tasks.
+Any approval-pending text in the specification is historical.
+Do not ask for approval again.
+Ask questions only when actual requirements are unclear.
+
+
         Implement GitHub issue #{issue_number}.
 
         Specification and conversation:
