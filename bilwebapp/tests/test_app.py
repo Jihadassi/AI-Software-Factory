@@ -33,6 +33,17 @@ class CatalogTests(unittest.TestCase):
                     self.assertEqual(image.mimetype, "image/jpeg")
                     self.assertTrue(image.data.startswith(b"\xff\xd8"))
 
+    def test_catalog_footer_follows_main_content_with_or_without_matches(self):
+        for filters in ({}, {"make": "Ukendt bilmærke"}):
+            with self.subTest(filters=filters):
+                page = self.client.get("/", query_string=filters).text
+                self.assertRegex(
+                    page,
+                    r'</main>\s*<footer class="catalog-footer">\s*'
+                    r'<p class="container">© 2026 Biloversigt – AI Software Factory\.</p>'
+                    r'\s*</footer>\s*</body>',
+                )
+
     def test_cars_show_individual_specs_in_overview_and_details(self):
         overview = self.client.get("/").text
         self.assertIn("<p>Viser 18 af 18 biler</p>", overview)
