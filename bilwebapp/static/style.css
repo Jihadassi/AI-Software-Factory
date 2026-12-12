@@ -20,6 +20,10 @@ body { margin: 0; }
   border-bottom: 4px solid #5078a5;
 }
 
+.masthead:has(+ main > .catalog-search) {
+  background: #166534;
+}
+
 h1, h2, h3, p, figure { margin: 0; }
 
 h1 {
