@@ -312,7 +312,6 @@ def run_agent(directory, output_directory, prompt):
             "--model", MODEL,
             "--thinking", "off",
             "--tools", "read,write,edit,bash",
-            "--system-prompt",
             "--append-system-prompt",
             (
                 "The working directory is /workspace.\n"
