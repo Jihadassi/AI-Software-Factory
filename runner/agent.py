@@ -1,4 +1,3 @@
-
 import json
 import os
 import re
@@ -326,7 +325,7 @@ def run_agent(directory, output_directory, prompt):
                 "Make small, targeted edits. "
                 "Do not invent files or claim work you have not done."
             ),
-            "--print",
+            "--print", "--mode", "json",
             prompt
         ],
         TIMEOUT
@@ -337,12 +336,50 @@ def run_agent(directory, output_directory, prompt):
             "Pi failed:\n" + completed.stderr[-4000:]
         )
 
-    message = completed.stdout.strip()
+    # Pi's JSON event stream distinguishes actual tool execution from
+    # the model's own description of its work.
+    message = ""
+    calls = []
+    errors = []
+    for line in completed.stdout.splitlines():
+        if not line.strip():
+            continue
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(event, dict):
+            continue
+        if event.get("type") == "tool_execution_end":
+            name = str(event.get("toolName", "unknown"))
+            outcome = "ERROR" if event.get("isError") else "OK"
+            calls.append(f"{name}: {outcome}")
+            if event.get("isError"):
+                errors.append(json.dumps(event.get("result"), ensure_ascii=False)[:1500])
+        elif event.get("type") == "message_end":
+            item = event.get("message", {})
+            if item.get("role") == "assistant":
+                content = item.get("content", [])
+                if isinstance(content, list):
+                    message = "\n".join(
+                        part.get("text", "") for part in content
+                        if isinstance(part, dict) and part.get("type") == "text"
+                    ).strip()
+                elif isinstance(content, str):
+                    message = content.strip()
+                if item.get("errorMessage"):
+                    errors.append(str(item["errorMessage"])[:1500])
+
+    evidence = "\n\n## Pi tool execution\n" + (
+        "\n".join(calls) if calls else "No completed tool calls recorded."
+    )
+    if errors:
+        evidence += "\nTool/model errors:\n" + "\n".join(errors)
 
     if not message:
-        raise RuntimeError("Pi returned an empty response")
+        raise RuntimeError("Pi returned no final assistant text" + evidence)
 
-    return message
+    return message + evidence
 
 
 def check_changes(start_commit):
