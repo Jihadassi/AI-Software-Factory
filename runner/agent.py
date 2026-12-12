@@ -15,7 +15,7 @@ TEST_TIMEOUT = 120
 AGENT_IMAGE = "ai-factory-codex:0.174.0"
 AGENT_NETWORK = "ai-factory-net"
 OLLAMA_URL = "http://ai-factory-ollama:11434/v1"
-MODEL = "qwen3.5:9b"
+MODEL = "qwen2.5-coder:7b"
 
 
 def is_test_file(path):
