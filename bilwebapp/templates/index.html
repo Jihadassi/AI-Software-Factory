@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   <script defer src="{{ url_for('static', filename='catalog.js') }}"></script>
 </head>
-<body class="catalog-page">
+<body class="catalog-page" id="top">
   <header class="masthead">
     <div class="container">
       <h1>Biloversigt</h1>
@@ -69,6 +69,7 @@
     </div>
   </main>
   <footer class="catalog-footer">
+    <a href="#top">Til toppen</a>
     <p class="container">© 2026 Biloversigt – AI Software Factory.</p>
   </footer>
 </body>
