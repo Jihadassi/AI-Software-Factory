@@ -37,9 +37,11 @@ class CatalogTests(unittest.TestCase):
         for filters in ({}, {"make": "Ukendt bilmærke"}):
             with self.subTest(filters=filters):
                 page = self.client.get("/", query_string=filters).text
+                self.assertIn('<body class="catalog-page" id="top">', page)
                 self.assertRegex(
                     page,
                     r'</main>\s*<footer class="catalog-footer">\s*'
+                    r'<a href="#top">Til toppen</a>\s*'
                     r'<p class="container">© 2026 Biloversigt – AI Software Factory\.</p>'
                     r'\s*</footer>\s*</body>',
                 )

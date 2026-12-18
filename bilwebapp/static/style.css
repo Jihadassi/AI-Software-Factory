@@ -49,6 +49,16 @@ main { padding-block: clamp(1.75rem, 5vw, 3.5rem); }
   text-align: center;
 }
 
+.catalog-footer a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 1rem;
+  color: #28496d;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
 .catalog-search {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
