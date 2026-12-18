@@ -675,17 +675,6 @@
           "name": "GitHub account"
         }
       }
-    },
-    {
-      "parameters": {},
-      "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 1,
-      "position": [
-        1616,
-        160
-      ],
-      "id": "8b250703-9670-4691-91c1-46566777e87b",
-      "name": "Sticky Note"
     }
   ],
   "pinData": {},
@@ -925,7 +914,7 @@
     "executionOrder": "v1",
     "binaryMode": "separate"
   },
-  "versionId": "05744ec3-9508-41d6-a864-c43c710ca3c7",
+  "versionId": "d7ad8268-8eb8-41e3-93c8-de18135d6b6a",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "f9eee61085d2e29fcdbcc5c7bdb1624dc1630052a23df8e922f9bdcb4aeeaeab"

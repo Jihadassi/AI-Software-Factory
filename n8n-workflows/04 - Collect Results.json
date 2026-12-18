@@ -168,7 +168,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        640,
+        1088,
         64
       ],
       "id": "454551dd-147f-4ad6-a0c7-f5fdfaba39b2",
@@ -198,8 +198,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        1248,
-        80
+        2160,
+        -48
       ],
       "id": "6a3a2d7e-81a4-48e9-991a-1686fedabc67",
       "name": "Acknowledge DONE",
@@ -237,7 +237,7 @@
       "type": "n8n-nodes-base.github",
       "typeVersion": 1.1,
       "position": [
-        640,
+        656,
         256
       ],
       "id": "2fa4b25d-eb25-4656-8dd2-1fe15448f937",
@@ -279,7 +279,7 @@
       "type": "n8n-nodes-base.github",
       "typeVersion": 1.1,
       "position": [
-        832,
+        1088,
         256
       ],
       "id": "68b0f7e9-75d5-4019-a0ee-7e4ab395a4c2",
@@ -306,7 +306,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        1040,
+        1280,
         256
       ],
       "id": "70b4209f-78d3-461c-9df4-8acb6167ac5a",
@@ -351,7 +351,7 @@
       "type": "n8n-nodes-base.github",
       "typeVersion": 1.1,
       "position": [
-        640,
+        656,
         464
       ],
       "id": "71bd4d89-2760-430d-b67c-ba7e02f40a4b",
@@ -378,7 +378,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        832,
+        848,
         464
       ],
       "id": "f278ddf5-4000-4733-9016-56c56a8c7fbe",
@@ -422,8 +422,8 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
       "position": [
-        832,
-        64
+        1296,
+        -64
       ],
       "id": "2df5759b-4237-47b1-9eec-7f88b36bc788",
       "name": "Is Flagged"
@@ -442,8 +442,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        1040,
-        -32
+        1536,
+        -224
       ],
       "id": "bc64935a-ba93-42cd-9ebe-761af5aaaa0d",
       "name": "Add Flagged",
@@ -459,15 +459,153 @@
       }
     },
     {
-      "parameters": {},
-      "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 1,
+      "parameters": {
+        "url": "={{ 'https://api.github.com/repos/Jihadassi/AI-Software-Factory/pulls?state=open&base=main&head=Jihadassi:issue-' + $json.issue_number }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  title: \"Implement issue #\" + $('Split Results').first().json.issue_number,\n  head: $('Split Results').first().json.branch,\n  base: \"main\",\n  body: $('Split Results').first().json.message + \"\\n\\nCloses #\" + $('Split Results').first().json.issue_number\n}) }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
       "position": [
-        2000,
-        32
+        656,
+        64
       ],
-      "id": "546b75c2-a55c-4c6e-884f-7e30aafcdad1",
-      "name": "Sticky Note"
+      "id": "c316fea7-552a-4668-b308-13647063fdfb",
+      "name": "Find Existing PR",
+      "credentials": {
+        "githubApi": {
+          "id": "G9F4RPJAFFQUi70B",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "59b410f2-7f9f-4323-a729-9bd1b433ca09",
+              "leftValue": "={{ $json.body.length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        880,
+        -48
+      ],
+      "id": "8d60e64c-7c31-4985-903c-628d4dbe2cc7",
+      "name": "PR Exist"
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ 'https://api.github.com/repos/Jihadassi/AI-Software-Factory/pulls/' + $('Find Existing PR').first().json.body[0].number }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  body: $('Find Existing PR').first().json.body[0].body + \"\\n\\n## Review Feedback - Updated implementation\\n\\n\" + $('Split Results').first().json.message\n}) }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1088,
+        -208
+      ],
+      "id": "a5266355-e586-4289-b59c-cdf0ba77dad4",
+      "name": "Update Existing PR",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "36pCNUx08pRbCYFt",
+          "name": "Header Auth account"
+        },
+        "githubApi": {
+          "id": "G9F4RPJAFFQUi70B",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://api.github.com/repos/Jihadassi/AI-Software-Factory/issues/' + $('Split Results').first().json.issue_number + '/labels' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"labels\": [\"Your QA\"]\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1760,
+        -48
+      ],
+      "id": "299477d5-acc1-4c8e-bba1-c640f0aadda1",
+      "name": "Set Your QA",
+      "credentials": {
+        "githubApi": {
+          "id": "G9F4RPJAFFQUi70B",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "DELETE",
+        "url": "={{ 'https://api.github.com/repos/Jihadassi/AI-Software-Factory/issues/' + $('Split Results').first().json.issue_number + '/labels/Building' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1952,
+        -48
+      ],
+      "id": "07af1965-29c1-408c-8d89-5ef8ca334611",
+      "name": "Remove Building",
+      "credentials": {
+        "githubApi": {
+          "id": "G9F4RPJAFFQUi70B",
+          "name": "GitHub account"
+        }
+      }
     }
   ],
   "pinData": {},
@@ -509,7 +647,7 @@
       "main": [
         [
           {
-            "node": "Create Pull Request",
+            "node": "Find Existing PR",
             "type": "main",
             "index": 0
           }
@@ -585,7 +723,7 @@
         ],
         [
           {
-            "node": "Acknowledge DONE",
+            "node": "Set Your QA",
             "type": "main",
             "index": 0
           }
@@ -593,6 +731,68 @@
       ]
     },
     "Add Flagged": {
+      "main": [
+        [
+          {
+            "node": "Set Your QA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Existing PR": {
+      "main": [
+        [
+          {
+            "node": "PR Exist",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PR Exist": {
+      "main": [
+        [
+          {
+            "node": "Update Existing PR",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create Pull Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Existing PR": {
+      "main": [
+        [
+          {
+            "node": "Is Flagged",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Your QA": {
+      "main": [
+        [
+          {
+            "node": "Remove Building",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Remove Building": {
       "main": [
         [
           {
@@ -604,12 +804,12 @@
       ]
     }
   },
-  "active": false,
+  "active": true,
   "settings": {
     "executionOrder": "v1",
     "binaryMode": "separate"
   },
-  "versionId": "5c6146d3-489d-45a1-8831-ee789513a641",
+  "versionId": "938b9f91-ad90-48c6-bdc1-b36a2a87678c",
   "meta": {
     "instanceId": "f9eee61085d2e29fcdbcc5c7bdb1624dc1630052a23df8e922f9bdcb4aeeaeab"
   },

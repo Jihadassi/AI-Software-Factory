@@ -15,131 +15,11 @@
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.4,
       "position": [
-        0,
-        112
+        -16,
+        208
       ],
       "id": "e4db8630-2cc9-4753-ae3b-d1170d0732b7",
       "name": "Schedule Trigger"
-    },
-    {
-      "parameters": {
-        "resource": "repository",
-        "operation": "getPullRequests",
-        "owner": {
-          "__rl": true,
-          "value": "Jihadassi",
-          "mode": "list",
-          "cachedResultName": "Jihadassi",
-          "cachedResultUrl": "https://github.com/Jihadassi"
-        },
-        "repository": {
-          "__rl": true,
-          "value": "AI-Software-Factory",
-          "mode": "list",
-          "cachedResultName": "AI-Software-Factory",
-          "cachedResultUrl": "https://github.com/Jihadassi/AI-Software-Factory"
-        },
-        "getRepositoryPullRequestsFilters": {
-          "state": "open"
-        }
-      },
-      "type": "n8n-nodes-base.github",
-      "typeVersion": 1.1,
-      "position": [
-        224,
-        0
-      ],
-      "id": "433305e1-0b26-430d-a539-cfa555eb03de",
-      "name": "Get Open Pull Requests",
-      "webhookId": "e5e7f10e-ef8f-4344-a659-b24df4f5be02",
-      "credentials": {
-        "githubApi": {
-          "id": "G9F4RPJAFFQUi70B",
-          "name": "GitHub account"
-        }
-      }
-    },
-    {
-      "parameters": {
-        "jsCode": "const pullRequests = $input.all();\nconst results = [];\n\nfor (let index = 0; index < pullRequests.length; index++) {\n  const pr = pullRequests[index].json;\n\n  // Find Issue-nummer fra branchen, fx issue-1.\n  const match = pr.head?.ref?.match(/^issue-(\\d+)$/);\n\n  // Ignorér branches, som ikke følger navngivningen.\n  if (!match) continue;\n\n  results.push({\n    json: {\n      issue_number: Number(match[1]),\n      pr_number: pr.number,\n      pr_title: pr.title,\n      pr_state: pr.state,\n      branch: pr.head.ref,\n      pr_url: pr.html_url\n    },\n    pairedItem: {\n      item: index\n    }\n  });\n}\n\nreturn results;\n"
-      },
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        448,
-        0
-      ],
-      "id": "12caa0e4-6e19-40cc-857c-123278139a7b",
-      "name": "Extract Issue Number"
-    },
-    {
-      "parameters": {
-        "operation": "get",
-        "owner": {
-          "__rl": true,
-          "value": "Jihadassi",
-          "mode": "list",
-          "cachedResultName": "Jihadassi",
-          "cachedResultUrl": "https://github.com/Jihadassi"
-        },
-        "repository": {
-          "__rl": true,
-          "value": "AI-Software-Factory",
-          "mode": "list",
-          "cachedResultName": "AI-Software-Factory",
-          "cachedResultUrl": "https://github.com/Jihadassi/AI-Software-Factory"
-        },
-        "issueNumber": "={{ $json.issue_number }}"
-      },
-      "type": "n8n-nodes-base.github",
-      "typeVersion": 1.1,
-      "position": [
-        672,
-        0
-      ],
-      "id": "4643a396-8527-44e5-b15a-7d505ded07d6",
-      "name": "Get PR Issue",
-      "webhookId": "a7ccce78-fc8b-4481-8fac-525acd50714e",
-      "credentials": {
-        "githubApi": {
-          "id": "G9F4RPJAFFQUi70B",
-          "name": "GitHub account"
-        }
-      }
-    },
-    {
-      "parameters": {
-        "conditions": {
-          "options": {
-            "caseSensitive": true,
-            "leftValue": "",
-            "typeValidation": "strict",
-            "version": 3
-          },
-          "conditions": [
-            {
-              "id": "4b3e723d-1035-4e07-a7fb-62822409044d",
-              "leftValue": "={{ $json.labels.some(label => label.name === 'Building') }}",
-              "rightValue": "",
-              "operator": {
-                "type": "boolean",
-                "operation": "true",
-                "singleValue": true
-              }
-            }
-          ],
-          "combinator": "and"
-        },
-        "options": {}
-      },
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.3,
-      "position": [
-        848,
-        0
-      ],
-      "id": "d79aed0c-5fc9-41fc-9214-057729fb5d12",
-      "name": "Is Issue Building"
     },
     {
       "parameters": {
@@ -303,97 +183,6 @@
           "name": "GitHub account"
         }
       }
-    },
-    {
-      "parameters": {
-        "operation": "edit",
-        "owner": {
-          "__rl": true,
-          "value": "Jihadassi",
-          "mode": "list",
-          "cachedResultName": "Jihadassi",
-          "cachedResultUrl": "https://github.com/Jihadassi"
-        },
-        "repository": {
-          "__rl": true,
-          "value": "AI-Software-Factory",
-          "mode": "list",
-          "cachedResultName": "AI-Software-Factory",
-          "cachedResultUrl": "https://github.com/Jihadassi/AI-Software-Factory"
-        },
-        "issueNumber": "={{ $json.number }}",
-        "editFields": {
-          "labels": [
-            {
-              "label": "={{ $json.labels.some(label => label.name === 'Flagged') ? 'Your QA,Flagged' : 'Your QA' }}"
-            }
-          ]
-        }
-      },
-      "type": "n8n-nodes-base.github",
-      "typeVersion": 1.1,
-      "position": [
-        912,
-        400
-      ],
-      "id": "93c95d8a-cc7c-4366-9bc0-29431c52b452",
-      "name": "Set Your QA old",
-      "webhookId": "087252c1-8c78-4179-90db-ee0b01cc324d",
-      "credentials": {
-        "githubApi": {
-          "id": "G9F4RPJAFFQUi70B",
-          "name": "GitHub account"
-        }
-      }
-    },
-    {
-      "parameters": {
-        "method": "POST",
-        "url": "=https://api.github.com/repos/Jihadassi/AI-Software-Factory/issues/{{ $json.number }}/labels",
-        "authentication": "predefinedCredentialType",
-        "nodeCredentialType": "githubApi",
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "{\n  \"labels\": [\"Your QA\"]\n}",
-        "options": {}
-      },
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.5,
-      "position": [
-        1072,
-        0
-      ],
-      "id": "d55e6ed9-ee5b-45a2-8b77-2a66a9c0ad06",
-      "name": "Set Your QA",
-      "credentials": {
-        "githubApi": {
-          "id": "G9F4RPJAFFQUi70B",
-          "name": "GitHub account"
-        }
-      }
-    },
-    {
-      "parameters": {
-        "method": "DELETE",
-        "url": "=https://api.github.com/repos/Jihadassi/AI-Software-Factory/issues/{{ $('Get PR Issue').item.json.number }}/labels/Building",
-        "authentication": "predefinedCredentialType",
-        "nodeCredentialType": "githubApi",
-        "options": {}
-      },
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.5,
-      "position": [
-        1232,
-        0
-      ],
-      "id": "939ca930-2ba3-4c5d-b1e3-d4c6bcab08b7",
-      "name": "Remove Building",
-      "credentials": {
-        "githubApi": {
-          "id": "G9F4RPJAFFQUi70B",
-          "name": "GitHub account"
-        }
-      }
     }
   ],
   "pinData": {},
@@ -402,56 +191,7 @@
       "main": [
         [
           {
-            "node": "Get Open Pull Requests",
-            "type": "main",
-            "index": 0
-          },
-          {
             "node": "Get Closed Pull Requests",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Get Open Pull Requests": {
-      "main": [
-        [
-          {
-            "node": "Extract Issue Number",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Extract Issue Number": {
-      "main": [
-        [
-          {
-            "node": "Get PR Issue",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Get PR Issue": {
-      "main": [
-        [
-          {
-            "node": "Is Issue Building",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Is Issue Building": {
-      "main": [
-        [
-          {
-            "node": "Set Your QA",
             "type": "main",
             "index": 0
           }
@@ -501,25 +241,14 @@
           }
         ]
       ]
-    },
-    "Set Your QA": {
-      "main": [
-        [
-          {
-            "node": "Remove Building",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
     }
   },
-  "active": false,
+  "active": true,
   "settings": {
     "executionOrder": "v1",
     "binaryMode": "separate"
   },
-  "versionId": "dbcef5ab-044f-4f4d-b781-c563cbe732f7",
+  "versionId": "64303671-04b2-4888-8ad9-65848fb32916",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "f9eee61085d2e29fcdbcc5c7bdb1624dc1630052a23df8e922f9bdcb4aeeaeab"

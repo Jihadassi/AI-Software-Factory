@@ -1,0 +1,278 @@
+{
+  "name": "06 - Metrics",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "eaf33843-c2b7-4d8c-b201-db2578a8960e",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        80,
+        -112
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 24
+            }
+          ]
+        }
+      },
+      "id": "9118ee3a-2f30-4f67-b71c-65b384cbc30c",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        80,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://api.github.com/repos/Jihadassi/AI-Software-Factory/issues?state=all&per_page=100",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "json"
+            }
+          },
+          "pagination": {
+            "pagination": {
+              "paginationMode": "responseContainsNextURL",
+              "nextURL": "={{ ($response.headers.link || \"\").match(/<([^>]+)>;\\s*rel=\"next\"/)?.[1] || \"\" }}",
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ !/<[^>]+>;\\s*rel=\"next\"/.test($response.headers.link || \"\") }}"
+            }
+          }
+        }
+      },
+      "id": "b4f632b1-12d2-4ac8-9eec-297152b15acd",
+      "name": "Get All Issues",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        320,
+        -16
+      ],
+      "credentials": {
+        "githubApi": {
+          "id": "G9F4RPJAFFQUi70B",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.all().flatMap(({json}) => {\n  if (!Array.isArray(json.body)) throw new Error('Expected GitHub list response');\n  return json.body;\n});\nreturn [{json:{rows}}];"
+      },
+      "id": "493a4fe1-947d-493f-b5e3-860c7e7a0df3",
+      "name": "Collect Issues",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        544,
+        -16
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://api.github.com/repos/Jihadassi/AI-Software-Factory/issues/events?per_page=100",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "json"
+            }
+          },
+          "pagination": {
+            "pagination": {
+              "paginationMode": "responseContainsNextURL",
+              "nextURL": "={{ ($response.headers.link || \"\").match(/<([^>]+)>;\\s*rel=\"next\"/)?.[1] || \"\" }}",
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ !/<[^>]+>;\\s*rel=\"next\"/.test($response.headers.link || \"\") }}"
+            }
+          }
+        }
+      },
+      "id": "7d6c2330-b0d4-44de-934b-a0447f3e6df5",
+      "name": "Get Issue Events",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        768,
+        -16
+      ],
+      "credentials": {
+        "githubApi": {
+          "id": "G9F4RPJAFFQUi70B",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.all().flatMap(({json}) => {\n  if (!Array.isArray(json.body)) throw new Error('Expected GitHub list response');\n  return json.body;\n});\nreturn [{json:{rows}}];"
+      },
+      "id": "e8552853-bbcd-42c1-b4cd-c4a94098245b",
+      "name": "Collect Events",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        992,
+        -16
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://api.github.com/repos/Jihadassi/AI-Software-Factory/pulls?state=all&per_page=100",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "json"
+            }
+          },
+          "pagination": {
+            "pagination": {
+              "paginationMode": "responseContainsNextURL",
+              "nextURL": "={{ ($response.headers.link || \"\").match(/<([^>]+)>;\\s*rel=\"next\"/)?.[1] || \"\" }}",
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ !/<[^>]+>;\\s*rel=\"next\"/.test($response.headers.link || \"\") }}"
+            }
+          }
+        }
+      },
+      "id": "2a265951-0b27-4f79-9ccc-95302dd1b64b",
+      "name": "Get All Pull Requests",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1200,
+        -16
+      ],
+      "credentials": {
+        "githubApi": {
+          "id": "G9F4RPJAFFQUi70B",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Source of truth: GitHub issue label events and merged pull requests.\nconst issues = $('Collect Issues').first().json.rows;\nconst events = $('Collect Events').first().json.rows;\nconst prs = $input.all().flatMap(({json}) => {\n  if (!Array.isArray(json.body)) throw new Error('Expected GitHub pull request list');\n  return json.body;\n});\nconst owner = 'jihadassi';\nconst repo = 'jihadassi/ai-software-factory';\nconst norm = v => String(v || '').trim().toLowerCase();\nconst ms = v => Date.parse(v);\nconst minutes = (a,b) => Number.isFinite(a) && Number.isFinite(b) && b >= a ? Math.round((b-a)/600)/100 : null;\nconst states = new Set(['ideas','refining','ready for approval','approved','building','waiting for you','question','your qa','stuck','done']);\nconst byIssue = new Map();\nconst seen = new Set();\nfor (const e of events) {\n  if (!e.issue?.number || e.issue.pull_request || e.event !== 'labeled' || !Number.isFinite(ms(e.created_at))) continue;\n  if (e.id != null && seen.has(e.id)) continue;\n  if (e.id != null) seen.add(e.id);\n  const label = norm(e.label?.name);\n  if (!states.has(label)) continue;\n  if (!byIssue.has(e.issue.number)) byIssue.set(e.issue.number, []);\n  byIssue.get(e.issue.number).push({label,time:ms(e.created_at),id:e.id || 0});\n}\nconst rows=[];\nfor (const issue of issues) {\n  if (issue.pull_request || norm(issue.user?.login) !== owner) continue;\n  const history=(byIssue.get(issue.number)||[]).sort((a,b)=>a.time-b.time || a.id-b.id);\n  const current=(issue.labels || []).map(x=>norm(x.name || x));\n  if (!history.length && !current.some(x=>states.has(x))) continue;\n  const matching=prs.filter(p=>p.head?.ref===`issue-${issue.number}` && norm(p.head?.repo?.full_name)===repo && p.base?.ref==='main');\n  const merged=matching.filter(p=>Number.isFinite(ms(p.merged_at))).sort((a,b)=>ms(a.merged_at)-ms(b.merged_at));\n  const cutoff=merged.length ? ms(merged[0].merged_at) : Infinity;\n  const runs=history.filter(e=>e.label==='building');\n  const questions=history.filter(e=>['waiting for you','question'].includes(e.label));\n  const stuck=history.filter(e=>e.label==='stuck');\n  const firstQA=history.find(e=>e.label==='your qa');\n  const firstBuild=runs[0]?.time;\n  const firstRunSuccess=merged.length>0 && runs.filter(e=>e.time<=cutoff).length===1 && !questions.some(e=>e.time<=cutoff) && !stuck.some(e=>e.time<=cutoff);\n  // Building intervals ending in a recorded result state, not CPU time.\n  let start=null, total=0, intervals=0;\n  for(const e of history){\n    if(e.label==='building'){start=e.time;}\n    else if(start!==null && ['your qa','waiting for you','question','stuck','done','approved'].includes(e.label)){\n      total+=e.time-start; intervals++; start=null;\n    }\n  }\n  rows.push({issue:issue.number,title:issue.title,labels:current,state:issue.state,merged:merged.length>0,merged_pr:merged[0]?.number ?? null,build_attempts:runs.length,question_events:questions.length,stuck_events:stuck.length,first_run_success:firstRunSuccess,minutes_building_to_first_QA:minutes(firstBuild,firstQA?.time),minutes_building_to_merge:minutes(firstBuild,merged.length?cutoff:NaN),minutes_in_completed_build_intervals:intervals?Math.round(total/600)/100:null});\n}\nrows.sort((a,b)=>a.issue-b.issue);\nconst count = f=>rows.filter(f).length;\nconst sum = k=>rows.reduce((s,r)=>s+r[k],0);\nconst avg = k=>{const values=rows.map(r=>r[k]).filter(Number.isFinite);return values.length?Math.round(values.reduce((a,b)=>a+b,0)/values.length*100)/100:null;};\nconst completed=count(r=>r.merged), first=count(r=>r.first_run_success);\nreturn [{json:{generated_at:new Date().toISOString(),summary:{factory_tasks:rows.length,tasks_started:count(r=>r.build_attempts>0),tasks_merged:completed,tasks_done_first_run:first,first_run_success_percent_of_merged:completed?Math.round(first/completed*10000)/100:null,build_attempts:sum('build_attempts'),questions:sum('question_events'),tasks_with_questions:count(r=>r.question_events>0),stuck_events:sum('stuck_events'),tasks_ever_stuck:count(r=>r.stuck_events>0),tasks_currently_stuck:count(r=>r.labels.includes('stuck')),average_minutes_building_to_first_QA:avg('minutes_building_to_first_QA'),average_minutes_building_to_merge:avg('minutes_building_to_merge')},definitions:{scope:'Owner issues with factory state history or current factory labels; excludes pull requests as tasks.',first_run:'Merged issue-N PR; exactly one Building event before merge and no question or Stuck events before merge.',questions:'Transitions into Waiting for you or QUESTION; not number of individual questions in text.',stuck:'Historical Stuck label additions, including retries; not only current state.',time:'Elapsed GitHub label/merge timestamps including polling delays; null if missing. Completed build intervals exclude uncompleted runs. Earlier manually handled tasks may have no build history.'},tasks:rows}}];"
+      },
+      "id": "113afcb5-e13a-4592-bee0-31d13e3c0b64",
+      "name": "Calculate Metrics",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1424,
+        -16
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get All Issues",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get All Issues",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get All Issues": {
+      "main": [
+        [
+          {
+            "node": "Collect Issues",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect Issues": {
+      "main": [
+        [
+          {
+            "node": "Get Issue Events",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Issue Events": {
+      "main": [
+        [
+          {
+            "node": "Collect Events",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect Events": {
+      "main": [
+        [
+          {
+            "node": "Get All Pull Requests",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get All Pull Requests": {
+      "main": [
+        [
+          {
+            "node": "Calculate Metrics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "08ea2106-0814-4b92-8011-9b9f7dd48bb2",
+  "meta": {
+    "instanceId": "f9eee61085d2e29fcdbcc5c7bdb1624dc1630052a23df8e922f9bdcb4aeeaeab"
+  },
+  "nodeGroups": [],
+  "id": "nM1FfyfcSNBtTXkI",
+  "tags": []
+}
